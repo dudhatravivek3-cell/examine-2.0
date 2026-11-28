@@ -1,0 +1,24 @@
+<div
+  #sceneHost
+  class="scene-host"
+  [class.is-hidden]="!webglAvailable() || forceFallback()"
+  aria-hidden="true"
+></div>
+
+@if (!webglAvailable() || forceFallback()) {
+  <div class="static-fallback" role="img" aria-label="Maritime cargo vessel at sunset">
+    <div class="fallback-horizon"></div>
+    <svg class="fallback-vessel" viewBox="0 0 640 240" aria-hidden="true">
+      <path d="M90 165 H500 L548 130 H110 Z" fill="#0e2236" />
+      <path d="M96 160 H508" stroke="#b68b55" stroke-width="4" />
+      <rect x="130" y="92" width="48" height="38" fill="#e6e8eb" />
+      <rect x="124" y="84" width="60" height="10" fill="#e6e8eb" />
+      <rect x="136" y="87" width="36" height="4" fill="#b68b55" />
+      <rect x="195" y="102" width="52" height="28" fill="#102a43" />
+      <rect x="255" y="92" width="56" height="38" fill="#1d4266" />
+      <rect x="319" y="102" width="52" height="28" fill="#b68b55" />
+      <rect x="379" y="96" width="56" height="34" fill="#4b647d" />
+      <rect x="443" y="110" width="44" height="20" fill="#102a43" />
+    </svg>
+  </div>
+}

@@ -1,0 +1,42 @@
+<section class="home-hero section--dark" (pointermove)="onPointerMove($event)">
+  <app-maritime-scene #maritimeScene />
+  <div class="hero-scrim" aria-hidden="true"></div>
+
+  <div class="container hero-container">
+    <div class="hero-content">
+      <span class="text-label text-accent hero-eyebrow">
+        International Trade &amp; Maritime Logistics
+      </span>
+      <div class="divider divider--accent" aria-hidden="true"></div>
+      <h1 class="text-display hero-title">Connecting Markets. Moving Opportunities.</h1>
+      <p class="text-body-lg hero-description">
+        Delivering reliable commodity trading, export services, and integrated maritime logistics
+        across international trade corridors.
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn btn--primary btn--lg hero-primary-cta" routerLink="/services">
+          Explore Our Services
+        </a>
+        <a class="btn btn--secondary btn--lg" routerLink="/products">
+          Explore Products
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="scroll-indicator" aria-hidden="true">
+    <span class="text-caption scroll-label">Scroll</span>
+    <span class="scroll-line"></span>
+    <svg width="14" height="14" viewBox="0 0 14 14">
+      <path
+        d="M3 5.5L7 9.5L11 5.5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </div>
+</section>

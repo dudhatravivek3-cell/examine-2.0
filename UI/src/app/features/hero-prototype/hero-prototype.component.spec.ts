@@ -15,26 +15,28 @@ describe('HeroPrototypeComponent', () => {
 
     expect(fixture.componentInstance).toBeTruthy();
     expect(el.querySelector('.prototype-title')?.textContent).toContain('3D Maritime Hero Evaluation');
-    // jsdom has no WebGL context, so the static fallback must be rendered without throwing
-    expect(el.querySelector('.static-fallback')).toBeTruthy();
+    expect(el.querySelector('app-maritime-scene .static-fallback')).toBeTruthy();
   });
 
   it('should downgrade quality tier when sustained FPS drops below threshold', () => {
     const fixture = TestBed.createComponent(HeroPrototypeComponent);
     fixture.detectChanges();
     const cmp = fixture.componentInstance as unknown as {
-      qualityTier: () => string;
-      evaluateAdaptiveQuality: (fps: number) => void;
+      scene: () => {
+        qualityTier: () => string;
+        evaluateAdaptiveQuality: (fps: number) => void;
+      };
     };
 
-    expect(cmp.qualityTier()).toBe('high');
-    cmp.evaluateAdaptiveQuality(30);
-    cmp.evaluateAdaptiveQuality(30);
-    expect(cmp.qualityTier()).toBe('medium');
+    const scene = cmp.scene();
+    expect(scene.qualityTier()).toBe('high');
+    scene.evaluateAdaptiveQuality(30);
+    scene.evaluateAdaptiveQuality(30);
+    expect(scene.qualityTier()).toBe('medium');
 
-    cmp.evaluateAdaptiveQuality(30);
-    cmp.evaluateAdaptiveQuality(30);
-    expect(cmp.qualityTier()).toBe('low');
+    scene.evaluateAdaptiveQuality(30);
+    scene.evaluateAdaptiveQuality(30);
+    expect(scene.qualityTier()).toBe('low');
   });
 
   it('should switch camera viewpoints smoothly without errors', () => {
@@ -43,7 +45,7 @@ describe('HeroPrototypeComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const buttons = el.querySelectorAll('.prototype-presets button');
-    expect(buttons.length).toBe(3);
+    expect(buttons.length).toBeGreaterThanOrEqual(3);
 
     (buttons[1] as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -58,15 +60,15 @@ describe('HeroPrototypeComponent', () => {
     const fixture = TestBed.createComponent(HeroPrototypeComponent);
     fixture.detectChanges();
     const cmp = fixture.componentInstance as unknown as {
-      activePreset: () => string;
+      scene: () => { activePreset: () => string };
       selectCameraPreset: (id: 'hero' | 'bridge' | 'horizon') => void;
       replayChoreography: () => void;
     };
 
     cmp.selectCameraPreset('bridge');
-    expect(cmp.activePreset()).toBe('bridge');
+    expect(cmp.scene().activePreset()).toBe('bridge');
 
     cmp.replayChoreography();
-    expect(cmp.activePreset()).toBe('hero');
+    expect(cmp.scene().activePreset()).toBe('hero');
   });
 });

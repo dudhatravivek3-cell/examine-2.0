@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { PagePlaceholderComponent } from '../../shared/components/page-placeholder/page-placeholder.component';
+import { ChangeDetectionStrategy, Component, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MaritimeSceneComponent } from '../../shared/components/maritime-scene/maritime-scene.component';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [PagePlaceholderComponent],
-  template: `
-    <app-page-placeholder
-      title="Home"
-      eyebrow="EXAMINE V2 — Foundation"
-      description="Home route placeholder. The opening experience and page sections will be implemented in subsequent tasks."
-    />
-  `,
+  imports: [RouterLink, MaritimeSceneComponent],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HomeComponent {}
+export class HomeComponent {
+  protected readonly scene = viewChild<MaritimeSceneComponent>('maritimeScene');
+
+  protected onPointerMove(event: PointerEvent): void {
+    this.scene()?.onPointerMove(event);
+  }
+}

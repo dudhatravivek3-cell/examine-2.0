@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.scene-host,
+.static-fallback {
+  position: absolute;
+  inset: 0;
+
+  &.is-hidden {
+    display: none;
+  }
+}
+
+.static-fallback {
+  background: radial-gradient(circle at 24% 58%, rgba(255, 202, 128, 0.45), transparent 46%),
+    linear-gradient(180deg, #163a5f 0%, #3a5d7c 42%, #c98f5c 62%, #0c2d48 63%, #092036 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fallback-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 62%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(182, 139, 85, 0.4), transparent);
+}
+
+.fallback-vessel {
+  width: min(86vw, 40rem);
+  height: auto;
+  z-index: 1;
+}
