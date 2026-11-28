@@ -1,0 +1,116 @@
+<section class="section section--dark">
+  <div class="container">
+    <span class="text-label text-accent">Internal Component Verification</span>
+    <div class="divider divider--accent"></div>
+    <h1 class="text-h1 preview-title">Shared UI Components</h1>
+    <p class="text-body-lg preview-subtitle">
+      Verification route for reusable Button, Card, Badge, Form Field, Loading, and Empty State
+      components.
+    </p>
+  </div>
+</section>
+
+<section class="section section--light">
+  <div class="container preview-stack">
+    <!-- Buttons & Badges -->
+    <app-card variant="elevated">
+      <h2 class="text-h3 preview-heading">Button &amp; Badge Components</h2>
+      <div class="preview-row preview-block">
+        <app-button variant="primary" (clicked)="incrementClicks()">
+          Primary ({{ clickCount() }})
+        </app-button>
+        <app-button variant="secondary">Secondary</app-button>
+        <app-button variant="bronze-outline">Request a Quote</app-button>
+        <app-button variant="text">Text Action</app-button>
+        <app-button variant="icon" ariaLabel="Icon action">&#8599;</app-button>
+        <app-button variant="primary" [disabled]="true">Disabled</app-button>
+        <app-button variant="primary" [loading]="isLoading()" (clicked)="toggleLoading()">
+          {{ isLoading() ? 'Loading' : 'Toggle Loading' }}
+        </app-button>
+      </div>
+
+      <div class="preview-row">
+        <app-badge variant="neutral">Neutral</app-badge>
+        <app-badge variant="navy">Ocean Navy</app-badge>
+        <app-badge variant="bronze">Bronze</app-badge>
+        <app-badge variant="success">Success</app-badge>
+        <app-badge variant="warning">Warning</app-badge>
+        <app-badge variant="error">Error</app-badge>
+      </div>
+    </app-card>
+
+    <!-- Cards & Form Field -->
+    <div class="grid grid--2">
+      <app-card variant="elevated" [interactive]="true">
+        <h2 class="text-h3 preview-heading">Form Field Component</h2>
+        <form class="preview-form" (submit)="$event.preventDefault()">
+          <app-form-field
+            label="Company Name"
+            forId="preview-company"
+            [required]="true"
+            helpText="Accessible label and help text binding."
+          >
+            <input
+              id="preview-company"
+              type="text"
+              class="form-control"
+              placeholder="Enter company name"
+            />
+          </app-form-field>
+
+          <app-form-field
+            label="Email Address"
+            forId="preview-email"
+            errorText="Please enter a valid business email."
+          >
+            <input
+              id="preview-email"
+              type="email"
+              class="form-control is-invalid"
+              aria-invalid="true"
+              value="invalid"
+            />
+          </app-form-field>
+        </form>
+      </app-card>
+
+      <div class="preview-stack">
+        <app-card>
+          <h2 class="text-h3 preview-heading">Loading States</h2>
+          <div class="preview-row">
+            <app-loading size="sm" label="Small inline" [inline]="true" />
+            <app-loading size="md" label="Loading data..." />
+          </div>
+        </app-card>
+
+        <app-empty-state
+          eyebrow="No Results"
+          title="No records found"
+          description="Adjust your filters or create a new entry to get started."
+        >
+          <app-button variant="bronze-outline" size="sm">Reset Filters</app-button>
+        </app-empty-state>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--navy">
+  <div class="container">
+    <div class="grid grid--2">
+      <app-empty-state
+        eyebrow="Dark Context"
+        title="Empty state on dark surface"
+        description="Consistent contrast and bronze accents across dark sections."
+        [dark]="true"
+      >
+        <app-button variant="bronze-outline" size="sm">Action</app-button>
+      </app-empty-state>
+
+      <app-card variant="dark">
+        <h2 class="text-h3 preview-heading">Inverse Loading</h2>
+        <app-loading tone="inverse" size="md" label="Synchronizing..." />
+      </app-card>
+    </div>
+  </div>
+</section>

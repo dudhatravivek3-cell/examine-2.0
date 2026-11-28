@@ -60,6 +60,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'components-preview',
+        title: 'EXAMINE V2 — Shared Components Preview',
+        loadComponent: () =>
+          import('./features/components-preview/components-preview.component').then(
+            (m) => m.ComponentsPreviewComponent,
+          ),
+      },
+      {
         path: '**',
         title: 'EXAMINE V2 — Page Not Found',
         loadComponent: () =>

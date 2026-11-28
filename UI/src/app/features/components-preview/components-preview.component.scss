@@ -1,0 +1,36 @@
+.preview-title {
+  margin-bottom: var(--space-3);
+}
+
+.preview-subtitle {
+  color: var(--color-text-inverse-secondary);
+  max-width: 40rem;
+  margin-bottom: 0;
+}
+
+.preview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.preview-heading {
+  margin-bottom: var(--space-4);
+}
+
+.preview-block {
+  margin-bottom: var(--space-5);
+}
+
+.preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.preview-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
