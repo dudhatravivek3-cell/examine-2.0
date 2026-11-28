@@ -52,6 +52,14 @@ export const routes: Routes = [
           import('./features/contact/contact.component').then((m) => m.ContactComponent),
       },
       {
+        path: 'design-system',
+        title: 'EXAMINE V2 — Design System Preview',
+        loadComponent: () =>
+          import('./features/design-system/design-system.component').then(
+            (m) => m.DesignSystemComponent,
+          ),
+      },
+      {
         path: '**',
         title: 'EXAMINE V2 — Page Not Found',
         loadComponent: () =>

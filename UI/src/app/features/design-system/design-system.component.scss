@@ -1,0 +1,145 @@
+.ds-hero-title {
+  margin-bottom: var(--space-4);
+}
+
+.ds-hero-subtitle {
+  color: var(--color-text-inverse-secondary);
+  max-width: 42rem;
+  margin-bottom: 0;
+}
+
+.ds-section-heading {
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-8);
+}
+
+.ds-sub-heading {
+  margin-bottom: var(--space-4);
+}
+
+.ds-block {
+  margin-bottom: var(--space-8);
+}
+
+.ds-block-sm {
+  margin-bottom: var(--space-4);
+}
+
+.swatch-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: var(--color-surface);
+}
+
+.swatch-color {
+  display: flex;
+  align-items: flex-end;
+  height: 5.5rem;
+  padding: var(--space-3);
+  color: var(--color-white);
+  font-weight: 600;
+
+  &.is-light {
+    color: var(--color-midnight);
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+.swatch-color--compact {
+  height: 3.75rem;
+}
+
+.swatch-meta {
+  padding: var(--space-4);
+}
+
+.ds-type-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ds-type-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ds-inline-meta {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.ds-btn-row,
+.ds-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ds-muted-inverse {
+  color: var(--color-text-inverse-secondary);
+  margin-bottom: var(--space-6);
+}
+
+.ds-dropdown-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.ds-dropdown-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  min-width: 12rem;
+  z-index: 10;
+}
+
+.ds-dropdown-item {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xs);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+
+  &:hover {
+    background-color: var(--color-off-white);
+  }
+}
+
+.ds-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.ds-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.ds-surface-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.ds-media-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--color-midnight), var(--color-ocean-navy));
+}
+
+.ds-media-inner {
+  padding: var(--space-4);
+}

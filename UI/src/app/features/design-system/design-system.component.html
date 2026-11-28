@@ -1,0 +1,306 @@
+<!-- Internal Design System Preview (not a public business page) -->
+<section class="section section--dark">
+  <div class="container">
+    <span class="text-label text-accent">Internal Verification</span>
+    <div class="divider divider--accent"></div>
+    <h1 class="text-display ds-hero-title">EXAMINE V2 Design System</h1>
+    <p class="text-body-lg ds-hero-subtitle">
+      Global theme tokens, typography hierarchy, buttons, surfaces, form controls, and responsive
+      layout conventions.
+    </p>
+  </div>
+</section>
+
+<!-- 1. Brand & Semantic Colour Palette -->
+<section class="section section--white">
+  <div class="container">
+    <span class="text-label text-accent">01 / Colour System</span>
+    <h2 class="text-h2 ds-section-heading">Brand &amp; Semantic Palette</h2>
+
+    <div class="grid grid--3 ds-block">
+      @for (swatch of brandSwatches; track swatch.token) {
+        <div class="swatch-card">
+          <div
+            class="swatch-color"
+            [style.background-color]="swatch.hex"
+            [class.is-light]="swatch.darkText"
+          >
+            <span class="text-caption">{{ swatch.hex }}</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="text-h4">{{ swatch.name }}</div>
+            <code class="text-caption text-muted">{{ swatch.token }}</code>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="grid grid--4">
+      @for (swatch of semanticSwatches; track swatch.token) {
+        <div class="swatch-card">
+          <div
+            class="swatch-color swatch-color--compact"
+            [style.background-color]="swatch.hex"
+            [class.is-light]="swatch.darkText"
+          >
+            <span class="text-caption">{{ swatch.hex }}</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="text-body-sm"><strong>{{ swatch.name }}</strong></div>
+            <code class="text-caption text-muted">{{ swatch.token }}</code>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- 2. Typography Hierarchy -->
+<section class="section section--light">
+  <div class="container">
+    <span class="text-label text-accent">02 / Typography</span>
+    <h2 class="text-h2 ds-section-heading">Typography Hierarchy</h2>
+
+    <div class="card ds-type-stack">
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">Display / Hero</span>
+        <div class="text-display">Global Trade &amp; Maritime Logistics</div>
+      </div>
+      <hr class="divider" />
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">H1</span>
+        <h1>Heading Level One</h1>
+      </div>
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">H2</span>
+        <h2>Heading Level Two</h2>
+      </div>
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">H3</span>
+        <h3>Heading Level Three</h3>
+      </div>
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">H4</span>
+        <h4>Heading Level Four</h4>
+      </div>
+      <hr class="divider" />
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">Body Large</span>
+        <p class="text-body-lg">
+          Editorial body large copy designed for lead paragraphs and executive summaries.
+        </p>
+      </div>
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">Body Regular</span>
+        <p class="text-body">
+          Standard body copy with balanced line height and clear contrast across light and dark
+          surfaces.
+        </p>
+      </div>
+      <div class="ds-type-row">
+        <span class="text-caption text-muted">Body Small</span>
+        <p class="text-body-sm text-secondary">
+          Secondary body small copy for supporting details and metadata.
+        </p>
+      </div>
+      <div class="ds-type-row ds-inline-meta">
+        <span class="text-caption text-muted">Caption text</span>
+        <span class="text-label text-accent">Uppercase Label</span>
+        <span class="text-button">Button Text</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Buttons & States -->
+<section class="section section--white">
+  <div class="container">
+    <span class="text-label text-accent">03 / Interactive Controls</span>
+    <h2 class="text-h2 ds-section-heading">Buttons &amp; States</h2>
+
+    <div class="card ds-block">
+      <h3 class="text-h4 ds-sub-heading">Light Surface Variants</h3>
+      <div class="ds-btn-row">
+        <button type="button" class="btn btn--primary">Primary Button</button>
+        <button type="button" class="btn btn--secondary">Secondary Button</button>
+        <button type="button" class="btn btn--bronze-outline">Request a Quote</button>
+        <button type="button" class="btn btn--text">Text Action &rarr;</button>
+        <button type="button" class="btn btn--icon" aria-label="Sample icon button">&#8599;</button>
+      </div>
+
+      <hr class="divider" />
+
+      <h3 class="text-h4 ds-sub-heading">States (Disabled, Loading, Sizes)</h3>
+      <div class="ds-btn-row">
+        <button type="button" class="btn btn--primary" disabled>Disabled</button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          [class.is-loading]="loadingDemo()"
+          (click)="toggleLoading()"
+        >
+          {{ loadingDemo() ? 'Loading...' : 'Toggle Loading State' }}
+        </button>
+        <button type="button" class="btn btn--bronze-outline btn--sm">Small CTA</button>
+        <button type="button" class="btn btn--primary btn--lg">Large Primary</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Dark Section & Surfaces + 6. Badges -->
+<section class="section section--navy">
+  <div class="container">
+    <span class="text-label text-accent">04 &amp; 06 / Surfaces &amp; Badges (Dark Context)</span>
+    <h2 class="text-h2 ds-section-heading">Dark Surfaces, Dropdown &amp; Status Badges</h2>
+
+    <div class="grid grid--2 ds-block">
+      <div class="card card--dark">
+        <div class="ds-badge-row ds-block-sm">
+          <span class="badge badge--bronze">Bronze Accent</span>
+          <span class="badge badge--success">Operational</span>
+          <span class="badge badge--warning">Pending</span>
+          <span class="badge badge--error">Action Required</span>
+        </div>
+        <h3 class="text-h3">Dark Surface Card</h3>
+        <p class="text-body-sm ds-muted-inverse">
+          Demonstrates dark-section card contrast, bronze outline CTA, and secondary action pairing.
+        </p>
+        <div class="ds-btn-row">
+          <button type="button" class="btn btn--bronze-outline">Request a Quote</button>
+          <button type="button" class="btn btn--secondary">Secondary</button>
+        </div>
+      </div>
+
+      <div class="panel panel--dark">
+        <h3 class="text-h4">Interactive Dropdown Surface</h3>
+        <p class="text-body-sm ds-muted-inverse">
+          Uses elevated dropdown surface tokens and reduced-motion-safe transitions.
+        </p>
+        <div class="ds-dropdown-wrap">
+          <button
+            type="button"
+            class="btn btn--secondary"
+            [attr.aria-expanded]="dropdownOpen()"
+            (click)="toggleDropdown()"
+          >
+            Toggle Dropdown
+          </button>
+          <div class="dropdown-surface dropdown-animated ds-dropdown-menu" [class.is-open]="dropdownOpen()">
+            <div class="ds-dropdown-item">Option One</div>
+            <div class="ds-dropdown-item">Option Two</div>
+            <div class="ds-dropdown-item">Option Three</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Light Surfaces, Media Frame & Form Controls -->
+<section class="section section--light">
+  <div class="container">
+    <span class="text-label text-accent">05 &amp; 07 / Forms &amp; Light Surfaces</span>
+    <h2 class="text-h2 ds-section-heading">Form Controls &amp; Light Cards</h2>
+
+    <div class="grid grid--2">
+      <form class="form-panel ds-form" (submit)="$event.preventDefault()">
+        <div class="form-group">
+          <label class="form-label form-label--required" for="ds-name">Full Name</label>
+          <input id="ds-name" type="text" class="form-control" placeholder="Enter full name" />
+          <span class="form-help">Standard input with keyboard focus ring.</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ds-error">Validation Error Example</label>
+          <input
+            id="ds-error"
+            type="email"
+            class="form-control is-invalid"
+            aria-invalid="true"
+            value="invalid-email"
+          />
+          <span class="form-error">Please enter a valid email address.</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ds-select">Region Select</label>
+          <select id="ds-select" class="form-control">
+            <option value="">Select an option</option>
+            <option value="emea">EMEA</option>
+            <option value="apac">APAC</option>
+            <option value="amer">Americas</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ds-disabled">Disabled Input</label>
+          <input id="ds-disabled" type="text" class="form-control" value="Read-only state" disabled />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ds-notes">Message</label>
+          <textarea id="ds-notes" class="form-control" placeholder="Additional details..."></textarea>
+        </div>
+
+        <div class="ds-checks">
+          <label class="form-check">
+            <input type="checkbox" class="form-check-input" checked />
+            <span>Checkbox option</span>
+          </label>
+          <label class="form-check">
+            <input type="radio" name="ds-radio" class="form-check-input" checked />
+            <span>Radio A</span>
+          </label>
+          <label class="form-check">
+            <input type="radio" name="ds-radio" class="form-check-input" />
+            <span>Radio B</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn--primary">Submit Form</button>
+      </form>
+
+      <div class="ds-surface-stack">
+        <div class="card card--elevated card--interactive">
+          <div class="ds-badge-row ds-block-sm">
+            <span class="badge badge--navy">Navy Badge</span>
+            <span class="badge badge--neutral">Neutral</span>
+            <span class="badge badge--bronze">Highlighted</span>
+          </div>
+          <h3 class="text-h3">Elevated Interactive Card</h3>
+          <p class="text-body-sm text-secondary">
+            Hover to inspect subtle elevation and bronze border highlight.
+          </p>
+        </div>
+
+        <div class="panel">
+          <h4 class="text-h4">Content Panel</h4>
+          <p class="text-body-sm text-secondary">
+            Left-accented corporate callout panel on subtle off-white surface.
+          </p>
+        </div>
+
+        <div class="media-frame media-frame--16x9 ds-media-placeholder">
+          <div class="ds-media-inner">
+            <span class="text-label text-accent">16:9 Media Frame</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Responsive Layout Grid -->
+<section class="section section--white">
+  <div class="container">
+    <span class="text-label text-accent">08 / Responsive Grid</span>
+    <h2 class="text-h2 ds-section-heading">4-Column Responsive Grid</h2>
+    <div class="grid grid--4">
+      <div class="card"><span class="text-label text-accent">Col 01</span><p class="text-body-sm">1 col mobile / 2 col sm / 4 col lg</p></div>
+      <div class="card"><span class="text-label text-accent">Col 02</span><p class="text-body-sm">1 col mobile / 2 col sm / 4 col lg</p></div>
+      <div class="card"><span class="text-label text-accent">Col 03</span><p class="text-body-sm">1 col mobile / 2 col sm / 4 col lg</p></div>
+      <div class="card"><span class="text-label text-accent">Col 04</span><p class="text-body-sm">1 col mobile / 2 col sm / 4 col lg</p></div>
+    </div>
+  </div>
+</section>

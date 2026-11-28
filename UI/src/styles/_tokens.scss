@@ -1,5 +1,7 @@
 :root {
-  /* Approved Colour Palette */
+  /* ==========================================================================
+     Approved Brand Palette
+     ========================================================================== */
   --color-ocean-navy: #102a43;
   --color-midnight: #071827;
   --color-bronze: #b68b55;
@@ -7,40 +9,128 @@
   --color-white: #ffffff;
   --color-slate: #64748b;
 
-  /* Semantic Aliases */
-  --color-bg-page: var(--color-off-white);
-  --color-bg-surface: var(--color-white);
+  /* ==========================================================================
+     Semantic Colour Tokens
+     ========================================================================== */
+  /* Backgrounds & Surfaces */
+  --color-bg-main: var(--color-off-white);
+  --color-bg-secondary: var(--color-white);
   --color-bg-dark: var(--color-midnight);
   --color-bg-navy: var(--color-ocean-navy);
+
+  --color-surface: var(--color-white);
+  --color-surface-subtle: #faf9f6;
+  --color-surface-dark: #0d2136;
+
+  /* Text */
   --color-text-primary: var(--color-midnight);
-  --color-text-secondary: var(--color-slate);
+  --color-text-secondary: #334e68;
+  --color-text-muted: var(--color-slate);
   --color-text-inverse: var(--color-white);
+  --color-text-inverse-secondary: rgba(255, 255, 255, 0.8);
+  --color-text-inverse-muted: rgba(255, 255, 255, 0.6);
+
+  /* Borders */
+  --color-border: rgba(16, 42, 67, 0.14);
+  --color-border-strong: rgba(16, 42, 67, 0.28);
+  --color-border-inverse: rgba(255, 255, 255, 0.16);
+
+  /* Accent (Muted Bronze — used selectively) */
   --color-accent: var(--color-bronze);
-  --color-border-subtle: rgba(16, 42, 67, 0.12);
-  --color-border-inverse: rgba(255, 255, 255, 0.14);
+  --color-accent-hover: #a07744;
+  --color-accent-active: #8b6638;
+  --color-accent-tint: rgba(182, 139, 85, 0.12);
 
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: Georgia, 'Times New Roman', Times, serif;
+  /* Status */
+  --color-success: #1f6e4a;
+  --color-success-bg: rgba(31, 110, 74, 0.1);
+  --color-warning: #a16207;
+  --color-warning-bg: rgba(161, 98, 7, 0.1);
+  --color-error: #b42318;
+  --color-error-bg: rgba(180, 35, 24, 0.08);
 
-  /* Layout & Spacing */
-  --container-max-width: 1280px;
-  --header-height: 4.5rem;
+  /* Disabled */
+  --color-disabled-bg: #e8e6e1;
+  --color-disabled-text: #829ab1;
+  --color-disabled-border: rgba(16, 42, 67, 0.1);
+
+  /* Legacy Task 01 Aliases (preserved for compatibility) */
+  --color-bg-page: var(--color-bg-main);
+  --color-bg-surface: var(--color-surface);
+  --color-border-subtle: var(--color-border);
+
+  /* ==========================================================================
+     Typography
+     ========================================================================== */
+  --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Roboto, Arial, sans-serif;
+  --font-display: var(--font-sans);
+
+  /* ==========================================================================
+     Spacing & Layout Scale
+     ========================================================================== */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
 
-  /* Radii & Elevation */
+  --section-space-sm: var(--space-10);
+  --section-space-md: var(--space-16);
+  --section-space-lg: var(--space-24);
+
+  --container-max-width: 1280px;
+  --container-narrow: 840px;
+  --page-padding-x: var(--space-4);
+  --header-height: 4.5rem;
+
+  --grid-gap-sm: var(--space-4);
+  --grid-gap-md: var(--space-6);
+  --grid-gap-lg: var(--space-8);
+
+  /* ==========================================================================
+     Radii & Shadows
+     ========================================================================== */
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 8px;
-  --shadow-subtle: 0 1px 3px rgba(7, 24, 39, 0.06), 0 8px 24px rgba(7, 24, 39, 0.04);
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
 
-  /* Transitions */
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-xs: 0 1px 2px rgba(7, 24, 39, 0.05);
+  --shadow-sm: 0 2px 6px rgba(7, 24, 39, 0.06), 0 1px 2px rgba(7, 24, 39, 0.04);
+  --shadow-md: 0 8px 24px rgba(7, 24, 39, 0.08), 0 2px 6px rgba(7, 24, 39, 0.04);
+  --shadow-lg: 0 16px 40px rgba(7, 24, 39, 0.14), 0 4px 12px rgba(7, 24, 39, 0.06);
+  --shadow-subtle: var(--shadow-sm);
+
+  /* ==========================================================================
+     Transitions & Motion
+     ========================================================================== */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --transition-fast: 150ms var(--ease-standard);
+  --transition-base: 250ms var(--ease-standard);
+  --transition-slow: 400ms var(--ease-decelerate);
+
+  /* Focus Ring */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-ring-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-padding-x: var(--space-8);
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --page-padding-x: var(--space-10);
+  }
 }

@@ -1,0 +1,160 @@
+/* Cards & Panels */
+.card {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  transition:
+    border-color var(--transition-base),
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
+}
+
+.card--elevated {
+  box-shadow: var(--shadow-sm);
+}
+
+.card--interactive:hover {
+  border-color: var(--color-bronze);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.card--dark {
+  background-color: var(--color-surface-dark);
+  color: var(--color-text-inverse);
+  border-color: var(--color-border-inverse);
+}
+
+.panel {
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-bronze);
+  border-radius: var(--radius-sm);
+  padding: var(--space-6);
+}
+
+.panel--dark {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--color-text-inverse);
+  border-color: var(--color-border-inverse);
+  border-left-color: var(--color-bronze);
+}
+
+/* Dividers */
+.divider {
+  border: 0;
+  height: 1px;
+  background-color: var(--color-border);
+  margin-block: var(--space-6);
+}
+
+.divider--dark {
+  background-color: var(--color-border-inverse);
+}
+
+.divider--accent {
+  width: 3rem;
+  height: 2px;
+  background-color: var(--color-bronze);
+  margin-block: var(--space-4);
+}
+
+/* Image Containers */
+.media-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background-color: var(--color-ocean-navy);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--transition-slow);
+  }
+
+  &:hover img {
+    transform: scale(1.02);
+  }
+}
+
+.media-frame--16x9 {
+  aspect-ratio: 16 / 9;
+}
+
+.media-frame--4x3 {
+  aspect-ratio: 4 / 3;
+}
+
+/* Badges & Status Labels */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+}
+
+.badge--neutral {
+  background-color: rgba(100, 116, 139, 0.12);
+  color: var(--color-text-secondary);
+}
+
+.badge--navy {
+  background-color: var(--color-ocean-navy);
+  color: var(--color-white);
+}
+
+.badge--bronze {
+  background-color: var(--color-accent-tint);
+  color: var(--color-accent-active);
+  border-color: rgba(182, 139, 85, 0.35);
+}
+
+.badge--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.badge--warning {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.badge--error {
+  background-color: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+/* Dropdown Surface */
+.dropdown-surface {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-2);
+}
+
+.dropdown-surface--dark {
+  background-color: var(--color-midnight);
+  color: var(--color-text-inverse);
+  border-color: var(--color-border-inverse);
+}
+
+/* Form Container */
+.form-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}

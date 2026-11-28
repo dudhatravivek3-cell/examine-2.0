@@ -1,0 +1,137 @@
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.form-label--required::after {
+  content: ' *';
+  color: var(--color-bronze);
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.6875rem 0.875rem;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  background-color: var(--color-white);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+
+  &::placeholder {
+    color: var(--color-slate);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-ocean-navy);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-bronze);
+    box-shadow: 0 0 0 3px var(--color-accent-tint);
+  }
+
+  &:disabled {
+    background-color: var(--color-disabled-bg);
+    color: var(--color-disabled-text);
+    border-color: var(--color-disabled-border);
+    cursor: not-allowed;
+  }
+
+  &.is-invalid,
+  &[aria-invalid='true'] {
+    border-color: var(--color-error);
+
+    &:focus-visible {
+      box-shadow: 0 0 0 3px var(--color-error-bg);
+    }
+  }
+}
+
+textarea.form-control {
+  min-height: 6.5rem;
+  resize: vertical;
+}
+
+.form-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.form-check-input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-ocean-navy);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.form-help {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.form-error {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-error);
+}
+
+.form-success {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-success);
+}
+
+/* Dark Section Form Overrides */
+.section--dark,
+.section--navy {
+  .form-label,
+  .form-check {
+    color: var(--color-text-inverse);
+  }
+
+  .form-help {
+    color: var(--color-text-inverse-muted);
+  }
+
+  .form-control {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--color-white);
+    border-color: var(--color-border-inverse);
+
+    &::placeholder {
+      color: var(--color-text-inverse-muted);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+  }
+}
