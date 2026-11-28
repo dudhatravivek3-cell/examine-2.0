@@ -1,5 +1,9 @@
 <section class="home-hero section--dark" (pointermove)="onPointerMove($event)">
-  <app-maritime-scene #maritimeScene />
+  @defer (on idle) {
+    <app-maritime-scene #maritimeScene />
+  } @placeholder {
+    <div class="hero-backdrop-placeholder" aria-hidden="true"></div>
+  }
   <div class="hero-scrim" aria-hidden="true"></div>
 
   <div class="container hero-container">

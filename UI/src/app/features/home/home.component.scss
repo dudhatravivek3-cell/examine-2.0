@@ -6,9 +6,17 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: hidden;
   color: var(--color-white);
   background: linear-gradient(180deg, #163a5f 0%, #3a5d7c 45%, #c98f5c 62%, #0c2d48 100%);
+}
+
+.hero-backdrop-placeholder {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 62% 58%, rgba(255, 202, 128, 0.35), transparent 45%),
+    linear-gradient(180deg, #163a5f 0%, #3a5d7c 42%, #c98f5c 62%, #0c2d48 63%, #092036 100%);
 }
 
 .hero-scrim {
@@ -28,8 +36,8 @@
 .hero-container {
   position: relative;
   z-index: 2;
-  padding-top: var(--space-12);
-  padding-bottom: var(--space-16);
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-10);
 }
 
 .hero-content {
@@ -38,13 +46,14 @@
 
 .hero-title {
   color: var(--color-white);
+  font-size: clamp(1.95rem, 4.4vw, 3.75rem);
   margin-bottom: var(--space-4);
 }
 
 .hero-description {
   color: rgba(255, 255, 255, 0.86);
   max-width: 32rem;
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
 }
 
 .hero-actions {
@@ -127,6 +136,10 @@
 
   .hero-container {
     padding-block: var(--space-16);
+  }
+
+  .hero-description {
+    margin-bottom: var(--space-8);
   }
 
   .scroll-indicator {

@@ -7,18 +7,45 @@
 
 @if (!webglAvailable() || forceFallback()) {
   <div class="static-fallback" role="img" aria-label="Maritime cargo vessel at sunset">
+    <div class="fallback-sky-glow"></div>
     <div class="fallback-horizon"></div>
-    <svg class="fallback-vessel" viewBox="0 0 640 240" aria-hidden="true">
-      <path d="M90 165 H500 L548 130 H110 Z" fill="#0e2236" />
-      <path d="M96 160 H508" stroke="#b68b55" stroke-width="4" />
-      <rect x="130" y="92" width="48" height="38" fill="#e6e8eb" />
-      <rect x="124" y="84" width="60" height="10" fill="#e6e8eb" />
-      <rect x="136" y="87" width="36" height="4" fill="#b68b55" />
-      <rect x="195" y="102" width="52" height="28" fill="#102a43" />
-      <rect x="255" y="92" width="56" height="38" fill="#1d4266" />
-      <rect x="319" y="102" width="52" height="28" fill="#b68b55" />
-      <rect x="379" y="96" width="56" height="34" fill="#4b647d" />
-      <rect x="443" y="110" width="44" height="20" fill="#102a43" />
+    <div class="fallback-water"></div>
+
+    <svg class="fallback-vessel" viewBox="0 0 720 260" aria-hidden="true">
+      <!-- Subtle water reflection -->
+      <ellipse cx="380" cy="202" rx="235" ry="12" fill="rgba(7, 24, 39, 0.55)" />
+      <!-- Anti-fouling lower hull + bulbous bow -->
+      <path d="M126 196 H564 L588 182 H120 Z" fill="#6e312b" />
+      <ellipse cx="585" cy="190" rx="16" ry="7" fill="#6e312b" />
+      <!-- Sculpted Ocean Navy hull & flared bow -->
+      <path d="M118 184 H572 L612 142 L542 146 H112 Z" fill="#102a43" />
+      <path d="M120 183 H573" stroke="#b68b55" stroke-width="3.5" />
+      <!-- Raised forecastle & bow mast -->
+      <path d="M518 146 L598 142 L584 134 H518 Z" fill="#163a5f" />
+      <line x1="566" y1="135" x2="566" y2="108" stroke="#e9ecef" stroke-width="2.5" />
+      <!-- Tiered aft bridge & funnel -->
+      <rect x="136" y="112" width="60" height="34" fill="#e9ecef" />
+      <rect x="142" y="94" width="50" height="18" fill="#e9ecef" />
+      <rect x="132" y="83" width="68" height="12" fill="#e9ecef" />
+      <rect x="146" y="87" width="42" height="4" fill="#dca563" />
+      <rect x="146" y="100" width="38" height="3" fill="#dca563" />
+      <rect x="122" y="96" width="16" height="30" fill="#102a43" />
+      <rect x="121" y="101" width="18" height="5" fill="#b68b55" />
+      <line x1="166" y1="83" x2="166" y2="52" stroke="#e9ecef" stroke-width="2.5" />
+      <line x1="154" y1="62" x2="178" y2="62" stroke="#e9ecef" stroke-width="2" />
+      <circle cx="166" cy="50" r="2.5" fill="#ffca80" />
+      <!-- Stacked container bays -->
+      <rect x="214" y="122" width="54" height="24" fill="#102a43" />
+      <rect x="214" y="98" width="54" height="22" fill="#4b647d" />
+      <rect x="274" y="122" width="56" height="24" fill="#1d4266" />
+      <rect x="274" y="98" width="56" height="22" fill="#b68b55" />
+      <rect x="274" y="76" width="56" height="20" fill="#d6dadf" />
+      <rect x="336" y="122" width="56" height="24" fill="#6e352e" />
+      <rect x="336" y="98" width="56" height="22" fill="#102a43" />
+      <rect x="336" y="76" width="56" height="20" fill="#4b647d" />
+      <rect x="398" y="122" width="54" height="24" fill="#1d4266" />
+      <rect x="398" y="98" width="54" height="22" fill="#d6dadf" />
+      <rect x="458" y="122" width="50" height="24" fill="#b68b55" />
     </svg>
   </div>
 }

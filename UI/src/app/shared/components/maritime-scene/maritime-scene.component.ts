@@ -278,6 +278,7 @@ export class MaritimeSceneComponent implements AfterViewInit {
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
+  private onContextLost: ((event: Event) => void) | null = null;
 
   private isVisible = true;
   private isDocumentVisible = true;
@@ -466,10 +467,21 @@ export class MaritimeSceneComponent implements AfterViewInit {
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
+
+      this.onContextLost = (event: Event): void => {
+        event.preventDefault();
+        this.stopAnimationLoop();
+        this.webglAvailable.set(false);
+      };
+      renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
       host.appendChild(renderer.domElement);
 
       const detectedGpu = this.detectGpuRenderer(renderer);
       const softwareGpu = /swiftshader|llvmpipe|software|basic render/i.test(detectedGpu);
+      const lowCoreMobile =
+        this.viewportWidth < 768 &&
+        typeof navigator !== 'undefined' &&
+        (navigator.hardwareConcurrency ?? 8) <= 4;
       this.gpuInfo.set(detectedGpu);
       this.isSoftwareRenderer.set(softwareGpu);
 
@@ -507,7 +519,8 @@ export class MaritimeSceneComponent implements AfterViewInit {
       this.scene = scene;
       this.camera = camera;
 
-      this.applyQualityTier(softwareGpu ? 'low' : 'high', true);
+      const initialTier: QualityTier = softwareGpu ? 'low' : lowCoreMobile ? 'medium' : 'high';
+      this.applyQualityTier(initialTier, true);
       this.observeResizeAndVisibility(host);
       this.renderSingleFrame(0);
       this.syncLoopState();
@@ -1309,7 +1322,14 @@ export class MaritimeSceneComponent implements AfterViewInit {
     }
     this.disposables.length = 0;
 
+    this.scene?.clear();
+
     if (this.renderer) {
+      if (this.onContextLost) {
+        this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+        this.onContextLost = null;
+      }
+      this.renderer.renderLists?.dispose();
       this.renderer.dispose();
       this.renderer.domElement.remove();
       this.renderer = null;
