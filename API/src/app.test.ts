@@ -31,6 +31,7 @@ describe('EXAMINE V2 API Foundation', () => {
     const body = (await response.json()) as Record<string, unknown>;
     assert.equal(body['status'], 'ok');
     assert.equal(body['service'], 'examine-v2-api');
+    assert.equal(body['database'], 'disconnected');
     assert.ok(typeof body['timestamp'] === 'string');
   });
 
