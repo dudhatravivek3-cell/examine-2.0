@@ -1,0 +1,69 @@
+<section class="prototype-stage" (pointermove)="onPointerMove($event)">
+  <div
+    #sceneHost
+    class="scene-host"
+    [class.is-hidden]="!webglAvailable() || forceFallback()"
+    aria-label="3D Maritime Cargo Ship Prototype"
+  ></div>
+
+  @if (!webglAvailable() || forceFallback()) {
+    <div class="static-fallback" role="img" aria-label="Static maritime cargo ship fallback">
+      <div class="fallback-horizon"></div>
+      <svg class="fallback-vessel" viewBox="0 0 640 240" aria-hidden="true">
+        <path d="M90 165 H500 L548 130 H110 Z" fill="#0e2236" />
+        <path d="M96 160 H508" stroke="#b68b55" stroke-width="4" />
+        <rect x="130" y="92" width="48" height="38" fill="#e6e8eb" />
+        <rect x="124" y="84" width="60" height="10" fill="#e6e8eb" />
+        <rect x="136" y="87" width="36" height="4" fill="#b68b55" />
+        <rect x="195" y="102" width="52" height="28" fill="#102a43" />
+        <rect x="255" y="92" width="56" height="38" fill="#1d4266" />
+        <rect x="319" y="102" width="52" height="28" fill="#b68b55" />
+        <rect x="379" y="96" width="56" height="34" fill="#4b647d" />
+        <rect x="443" y="110" width="44" height="20" fill="#102a43" />
+      </svg>
+    </div>
+  }
+
+  <div class="container prototype-overlay">
+    <div class="prototype-card">
+      <span class="text-label text-accent">Task 06 — Feasibility Prototype</span>
+      <h1 class="text-h3 prototype-title">3D Maritime Hero Evaluation</h1>
+      <p class="text-body-sm prototype-desc">
+        GPU shader ocean, sculpted container vessel via InstancedMesh, adaptive DPR, and visibility
+        pausing.
+      </p>
+
+      <div class="prototype-meta">
+        <span
+          class="badge"
+          [class.badge--bronze]="webglAvailable() && !forceFallback()"
+          [class.badge--warning]="!webglAvailable() || forceFallback()"
+        >
+          {{ webglAvailable() && !forceFallback() ? 'WebGL Active' : 'Static Fallback Active' }}
+        </span>
+        @if (fps() !== null && webglAvailable() && !forceFallback() && !reducedMotion()) {
+          <span class="badge badge--success">{{ fps() }} FPS</span>
+          <span class="badge badge--neutral">Quality: {{ qualityTier() }}</span>
+        }
+        @if (canvasResolution() && webglAvailable() && !forceFallback()) {
+          <span class="badge badge--neutral">{{ canvasResolution() }}</span>
+        }
+        @if (isSoftwareRenderer() && webglAvailable() && !forceFallback()) {
+          <span class="badge badge--warning">Software WebGL ({{ gpuInfo() }})</span>
+        }
+        <span class="badge badge--navy">
+          {{ reducedMotion() ? 'Reduced Motion' : 'Animation Active' }}
+        </span>
+        @if (webglAvailable()) {
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            (click)="toggleFallbackPreview()"
+          >
+            {{ forceFallback() ? 'Show 3D Scene' : 'Preview Static Fallback' }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+</section>

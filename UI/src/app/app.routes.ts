@@ -68,6 +68,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'hero-prototype',
+        title: 'EXAMINE V2 — 3D Maritime Prototype',
+        loadComponent: () =>
+          import('./features/hero-prototype/hero-prototype.component').then(
+            (m) => m.HeroPrototypeComponent,
+          ),
+      },
+      {
         path: '**',
         title: 'EXAMINE V2 — Page Not Found',
         loadComponent: () =>
