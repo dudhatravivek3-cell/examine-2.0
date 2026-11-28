@@ -1,10 +1,29 @@
+@use '../../../styles/breakpoints' as bp;
+
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 50;
-  background-color: var(--color-midnight);
-  color: var(--color-text-inverse);
-  border-bottom: 1px solid var(--color-border-inverse);
+  z-index: 100;
+  background-color: transparent;
+  color: var(--color-ocean-navy);
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color var(--transition-base),
+    color var(--transition-base),
+    box-shadow var(--transition-base);
+
+  &.is-scrolled {
+    background-color: var(--color-midnight);
+    color: var(--color-white);
+    border-bottom-color: var(--color-border-inverse);
+    box-shadow: var(--shadow-md);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 .header-inner {
@@ -17,22 +36,121 @@
 
 .brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.desktop-nav,
+.header-cta {
+  display: none;
+}
+
+.nav-item {
+  position: relative;
+}
+
+.nav-trigger-group,
+.header-actions,
+.mobile-group-header {
+  display: flex;
+  align-items: center;
+}
+
+.nav-trigger-group {
+  gap: 2px;
+}
+
+.header-actions {
+  gap: var(--space-3);
+}
+
+.nav-link {
+  display: inline-flex;
+  padding-block: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  opacity: 0.84;
+  border-bottom: 2px solid transparent;
   white-space: nowrap;
+  transition: opacity var(--transition-fast);
+
+  &:hover,
+  &.is-active {
+    opacity: 1;
+  }
+
+  &.is-active {
+    font-weight: 600;
+    border-bottom-color: var(--color-bronze);
+  }
 }
 
-.brand-name {
-  font-size: 1.05rem;
-  color: var(--color-white);
+.dropdown-chevron-btn,
+.mobile-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+
+  svg {
+    transition: transform var(--transition-fast);
+  }
+
+  &.is-open svg {
+    transform: rotate(180deg);
+  }
 }
 
-.brand-tag {
-  font-size: 0.75rem;
-  color: var(--color-bronze);
+.mobile-group-toggle {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  min-width: 13.5rem;
+  z-index: 120;
+
+  /* Transparent hover bridge across the gap between trigger and menu */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -0.5rem 0 auto;
+    height: 0.5rem;
+  }
+}
+
+.dropdown-link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.82);
+  border-radius: var(--radius-sm);
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--color-bronze);
+  }
+}
+
+.site-header:not(.is-scrolled) .header-cta {
+  color: var(--color-accent-active);
+  &:hover {
+    color: var(--color-white);
+  }
 }
 
 .menu-toggle {
@@ -44,12 +162,15 @@
   height: 2.5rem;
   padding: var(--space-2);
   background: transparent;
-  border: 1px solid var(--color-border-inverse);
+  border: 1px solid currentColor;
   border-radius: var(--radius-sm);
+  color: inherit;
   cursor: pointer;
 
-  @media (min-width: 1024px) {
-    display: none;
+  &.is-open .menu-toggle-bar {
+    &:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    &:nth-child(2) { opacity: 0; }
+    &:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
   }
 }
 
@@ -57,64 +178,90 @@
   display: block;
   width: 100%;
   height: 2px;
-  background-color: var(--color-white);
+  background-color: currentColor;
+  transition: transform var(--transition-fast), opacity var(--transition-fast);
 }
 
-.primary-nav {
+.mobile-nav {
   display: none;
   position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
+  inset: 100% 0 auto;
   background-color: var(--color-midnight);
+  color: var(--color-white);
   border-bottom: 1px solid var(--color-border-inverse);
-  padding: var(--space-4);
+  box-shadow: var(--shadow-lg);
 
-  &.is-open {
-    display: block;
-  }
-
-  @media (min-width: 1024px) {
-    display: block;
-    position: static;
-    border-bottom: none;
-    padding: 0;
-  }
+  &.is-open { display: block; }
 }
 
-.nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  @media (min-width: 1024px) {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-6);
-  }
+.mobile-nav-inner {
+  padding-block: var(--space-5);
 }
 
-.nav-link {
-  display: inline-block;
-  padding-block: var(--space-2);
-  font-size: 0.875rem;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  color: rgba(255, 255, 255, 0.78);
-  border-bottom: 2px solid transparent;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+.mobile-nav-item {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mobile-nav-link,
+.mobile-sublink {
+  display: block;
+  color: rgba(255, 255, 255, 0.82);
 
   &:hover {
-    color: var(--color-white);
+    color: var(--color-bronze);
   }
+}
+
+.mobile-nav-link {
+  flex: 1;
+  padding-block: var(--space-3);
+  font-size: 0.9375rem;
+  font-weight: 500;
 
   &.is-active {
-    color: var(--color-white);
-    border-bottom-color: var(--color-bronze);
+    color: var(--color-bronze);
+  }
+}
+
+.mobile-sublist {
+  margin-bottom: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-bronze);
+}
+
+.mobile-sublink {
+  padding-block: var(--space-2);
+  font-size: 0.875rem;
+}
+
+.mobile-cta {
+  width: 100%;
+  margin-top: var(--space-5);
+}
+
+@include bp.respond-up(bp.$bp-lg) {
+  .desktop-nav {
+    display: block;
+  }
+
+  .nav-list {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .header-cta {
+    display: inline-flex;
+  }
+
+  .menu-toggle,
+  .mobile-nav {
+    display: none;
+  }
+}
+
+@include bp.respond-up(bp.$bp-xl) {
+  .nav-list {
+    gap: var(--space-6);
   }
 }

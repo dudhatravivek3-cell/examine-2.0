@@ -1,38 +1,206 @@
-<header class="site-header">
+<header
+  class="site-header"
+  [class.is-scrolled]="isScrolled() || mobileMenuOpen()"
+>
   <div class="container header-inner">
-    <a class="brand" routerLink="/" (click)="closeMobileMenu()">
+    <a class="brand" routerLink="/" (click)="closeAllMenus()" aria-label="EXAMINE Home">
+      <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2L21 7V17L12 22L3 17V7L12 2Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        />
+        <path d="M7 12H17M12 7V17" stroke="var(--color-bronze)" stroke-width="1.5" />
+      </svg>
       <span class="brand-name">EXAMINE</span>
-      <span class="brand-tag">V2</span>
     </a>
 
-    <button
-      type="button"
-      class="menu-toggle"
-      [attr.aria-expanded]="mobileMenuOpen()"
-      aria-label="Toggle navigation menu"
-      (click)="toggleMobileMenu()"
-    >
-      <span class="menu-toggle-bar"></span>
-      <span class="menu-toggle-bar"></span>
-      <span class="menu-toggle-bar"></span>
-    </button>
-
-    <nav class="primary-nav" [class.is-open]="mobileMenuOpen()" aria-label="Primary navigation">
+    <nav class="desktop-nav" aria-label="Primary navigation">
       <ul class="nav-list">
         @for (item of navItems; track item.path) {
-          <li>
-            <a
-              class="nav-link"
-              [routerLink]="item.path"
-              routerLinkActive="is-active"
-              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-              (click)="closeMobileMenu()"
+          @if (item.children?.length) {
+            <li
+              class="nav-item nav-item--has-dropdown"
+              (mouseenter)="openDesktopDropdown(item.label)"
+              (mouseleave)="closeDesktopDropdown(item.label)"
             >
-              {{ item.label }}
-            </a>
-          </li>
+              <div class="nav-trigger-group">
+                <a
+                  class="nav-link"
+                  [routerLink]="item.path"
+                  routerLinkActive="is-active"
+                  (click)="closeAllMenus()"
+                >
+                  {{ item.label }}
+                </a>
+                <button
+                  type="button"
+                  class="dropdown-chevron-btn"
+                  [class.is-open]="openDropdown() === item.label"
+                  [attr.aria-expanded]="openDropdown() === item.label"
+                  [attr.aria-label]="'Toggle ' + item.label + ' menu'"
+                  (click)="toggleDesktopDropdown(item.label, $event)"
+                >
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.5 4.5L6 8L9.5 4.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <div
+                class="dropdown-surface dropdown-surface--dark dropdown-animated nav-dropdown"
+                [class.is-open]="openDropdown() === item.label"
+                role="region"
+                [attr.aria-label]="item.label + ' submenu'"
+              >
+                <ul class="dropdown-list">
+                  @for (sub of item.children; track sub.label) {
+                    <li>
+                      <a
+                        class="dropdown-link"
+                        [routerLink]="sub.path"
+                        [fragment]="sub.fragment"
+                        (click)="closeAllMenus()"
+                      >
+                        {{ sub.label }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </li>
+          } @else {
+            <li class="nav-item">
+              <a
+                class="nav-link"
+                [routerLink]="item.path"
+                routerLinkActive="is-active"
+                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                (click)="closeAllMenus()"
+              >
+                {{ item.label }}
+              </a>
+            </li>
+          }
         }
       </ul>
     </nav>
+
+    <div class="header-actions">
+      <a
+        class="btn btn--bronze-outline btn--sm header-cta"
+        routerLink="/contact"
+        (click)="closeAllMenus()"
+      >
+        Request a Quote
+      </a>
+
+      <button
+        type="button"
+        class="menu-toggle"
+        [class.is-open]="mobileMenuOpen()"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        aria-controls="mobile-primary-nav"
+        aria-label="Toggle navigation menu"
+        (click)="toggleMobileMenu()"
+      >
+        <span class="menu-toggle-bar"></span>
+        <span class="menu-toggle-bar"></span>
+        <span class="menu-toggle-bar"></span>
+      </button>
+    </div>
   </div>
+
+  <nav
+    id="mobile-primary-nav"
+    class="mobile-nav"
+    [class.is-open]="mobileMenuOpen()"
+    [attr.aria-hidden]="!mobileMenuOpen()"
+    aria-label="Mobile navigation"
+  >
+    <div class="container mobile-nav-inner">
+      <ul class="mobile-nav-list">
+        @for (item of navItems; track item.path) {
+          <li class="mobile-nav-item">
+            @if (item.children?.length) {
+              <div class="mobile-group-header">
+                <a
+                  class="mobile-nav-link"
+                  [routerLink]="item.path"
+                  routerLinkActive="is-active"
+                  (click)="closeAllMenus()"
+                >
+                  {{ item.label }}
+                </a>
+                <button
+                  type="button"
+                  class="mobile-group-toggle"
+                  [class.is-open]="openMobileGroup() === item.label"
+                  [attr.aria-expanded]="openMobileGroup() === item.label"
+                  [attr.aria-label]="'Toggle ' + item.label + ' links'"
+                  (click)="toggleMobileGroup(item.label)"
+                >
+                  <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.5 4.5L6 8L9.5 4.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              @if (openMobileGroup() === item.label) {
+                <ul class="mobile-sublist">
+                  @for (sub of item.children; track sub.label) {
+                    <li>
+                      <a
+                        class="mobile-sublink"
+                        [routerLink]="sub.path"
+                        [fragment]="sub.fragment"
+                        (click)="closeAllMenus()"
+                      >
+                        {{ sub.label }}
+                      </a>
+                    </li>
+                  }
+                </ul>
+              }
+            } @else {
+              <a
+                class="mobile-nav-link"
+                [routerLink]="item.path"
+                routerLinkActive="is-active"
+                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                (click)="closeAllMenus()"
+              >
+                {{ item.label }}
+              </a>
+            }
+          </li>
+        }
+      </ul>
+
+      <div class="mobile-cta-wrap">
+        <a
+          class="btn btn--bronze-outline mobile-cta"
+          routerLink="/contact"
+          (click)="closeAllMenus()"
+        >
+          Request a Quote
+        </a>
+      </div>
+    </div>
+  </nav>
 </header>
