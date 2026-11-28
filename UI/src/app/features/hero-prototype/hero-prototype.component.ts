@@ -24,6 +24,7 @@ const SKY_VERTEX_SHADER = /* glsl */ `
 
 const SKY_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vDir;
+  uniform float uTime;
   uniform vec3 uZenithColor;
   uniform vec3 uMidSkyColor;
   uniform vec3 uHorizonColor;
@@ -36,18 +37,32 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
 
     // 6-7 PM golden-hour sunset gradient
     vec3 sky = mix(uHorizonColor, uMidSkyColor, smoothstep(0.0, 0.24, h));
-    sky = mix(sky, uZenithColor, smoothstep(0.18, 0.78, h));
+    sky = mix(sky, uZenithColor, smoothstep(0.18, 0.80, h));
 
+    // Soft atmospheric solar glow along the horizon
     vec2 sunXZ = normalize(uSunDir.xz);
     vec2 dirXZ = normalize(dir.xz + vec2(0.0001));
     float sunAlign = max(dot(dirXZ, sunXZ), 0.0);
-    float horizonBand = exp(-h * 6.5);
+    float horizonBand = exp(-h * 6.0);
     float align2 = sunAlign * sunAlign;
     float sunDot = max(dot(dir, uSunDir), 0.0);
     float sunDot4 = sunDot * sunDot * sunDot * sunDot;
     float sunCore = sunDot4 * sunDot4 * sunDot4 * 0.42;
 
-    sky += uGlowColor * (align2 * horizonBand * 0.65 + sunCore);
+    sky += uGlowColor * (align2 * horizonBand * 0.62 + sunCore);
+
+    // Subtle high-altitude sunset cloud wisps (cheap procedural projection)
+    if (h > 0.02 && h < 0.55) {
+      vec2 cloudUV = dir.xz / (h + 0.14);
+      float drift = uTime * 0.006;
+      float c1 = sin(cloudUV.x * 0.85 + drift) * cos(cloudUV.y * 0.55 - drift * 0.7);
+      float c2 = sin((cloudUV.x + cloudUV.y) * 1.45 - drift * 1.2);
+      float wisp = smoothstep(0.25, 0.85, c1 * 0.6 + c2 * 0.4);
+      float mask = smoothstep(0.02, 0.12, h) * (1.0 - smoothstep(0.24, 0.55, h));
+      vec3 cloudColor = mix(uMidSkyColor * 1.15, uGlowColor * 0.92, align2 * 0.75 + 0.15);
+      sky = mix(sky, cloudColor, wisp * mask * 0.28);
+    }
+
     gl_FragColor = vec4(sky, 1.0);
   }
 `;
@@ -88,6 +103,7 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uHorizonColor;
   uniform vec3 uSunColor;
   uniform vec3 uFogColor;
+  uniform vec3 uShipPos;
 
   varying vec3 vWorldPos;
   varying float vWaveHeight;
@@ -98,7 +114,7 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
     vec3 viewDir = toCam / max(dist, 0.0001);
     vec2 p = vWorldPos.xz;
 
-    // Single-pass analytical wave derivatives (replaces 4x finite-difference height sampling)
+    // Single-pass analytical wave derivatives
     float normalFade = 1.0 - smoothstep(35.0, 125.0, dist);
     float gradX = 0.0;
     float gradZ = 0.0;
@@ -125,14 +141,16 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
 
     vec3 normal = normalize(vec3(-gradX * normalFade, 1.0, -gradZ * normalFade));
 
-    // Fast Schlick Fresnel without pow()
+    // Fast Schlick Fresnel
     float ndv = max(dot(viewDir, normal), 0.0);
     float invNdv = 1.0 - ndv;
     float invNdv2 = invNdv * invNdv;
     float fresnel = clamp(0.06 + 0.88 * (invNdv2 * invNdv2), 0.0, 1.0);
 
+    // Subtle subsurface scatter on backlit crests
     float crestFactor = smoothstep(-0.25, 0.45, vWaveHeight);
-    vec3 waterColor = mix(uDeepColor, uCrestColor, crestFactor * 0.65);
+    float backScatter = max(dot(viewDir, -uSunDir), 0.0) * crestFactor * 0.35;
+    vec3 waterColor = mix(uDeepColor, uCrestColor, crestFactor * 0.65 + backScatter);
 
     vec3 reflectDir = reflect(-viewDir, normal);
     float skyGrad = sqrt(clamp(reflectDir.y, 0.0, 1.0));
@@ -140,24 +158,59 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
 
     vec3 color = mix(waterColor, skyReflect, fresnel);
 
-    // Fast repeated-squaring specular highlights (avoids expensive pow() per pixel)
+    // Grounded hull contact darkening around the vessel footprint
+    vec2 relShip = p - uShipPos.xz;
+    float hullDist = length(vec2(relShip.x * 0.32, relShip.y * 0.10));
+    float hullShadow = smoothstep(0.95, 1.95, hullDist);
+    color *= mix(0.62, 1.0, hullShadow);
+
+    // Fast repeated-squaring specular sun glitter
     vec3 halfVec = normalize(uSunDir + viewDir);
     float ndh = max(dot(normal, halfVec), 0.0);
     float s2p = ndh * ndh;
     float s4p = s2p * s2p;
     float s8p = s4p * s4p;
     float s16p = s8p * s8p;
-    float specBroad = s16p * s8p * s4p; // ndh^28
+    float specBroad = s16p * s8p * s4p;
     float s64p = s16p * s16p * s16p * s16p;
-    float specTight = s64p * s64p * s16p * s8p; // ndh^152
+    float specTight = s64p * s64p * s16p * s8p;
 
-    color += uSunColor * (specTight * 1.35 + specBroad * 0.16);
+    color += uSunColor * (specTight * 1.4 + specBroad * 0.16) * hullShadow;
 
-    float d = dist * 0.0082;
-    float fogFactor = 1.0 - exp(-d * d * 1.35);
+    float d = dist * 0.0080;
+    float fogFactor = 1.0 - exp(-d * d * 1.32);
     color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
     gl_FragColor = vec4(color, 1.0);
+  }
+`;
+
+const WAKE_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const WAKE_FRAGMENT_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec3 uFoamColor;
+
+  void main() {
+    // V-shaped Kelvin wake & foam streaks trailing aft (vUv.y: 0 = bow, 1 = stern/trail)
+    float xDist = abs(vUv.x - 0.5) * 2.0;
+    float spread = mix(0.08, 0.92, vUv.y);
+    float edgeDist = abs(xDist - spread * 0.72);
+    float vLine = exp(-edgeDist * edgeDist * 38.0);
+    float innerWash = (1.0 - smoothstep(0.0, spread * 0.78, xDist)) * 0.28;
+
+    float streak = sin(vUv.y * 28.0 - uTime * 3.4 + xDist * 10.0) * 0.5 + 0.5;
+    float fadeLong = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+    float alpha = (vLine * (0.45 + 0.35 * streak) + innerWash * streak) * fadeLong * 0.55;
+
+    gl_FragColor = vec4(uFoamColor, clamp(alpha, 0.0, 0.6));
   }
 `;
 
@@ -186,7 +239,9 @@ export class HeroPrototypeComponent implements AfterViewInit {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
+  private skyMaterial: THREE.ShaderMaterial | null = null;
   private oceanMaterial: THREE.ShaderMaterial | null = null;
+  private wakeMaterial: THREE.ShaderMaterial | null = null;
   private shipGroup: THREE.Group | null = null;
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -207,6 +262,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
 
   private readonly baseCamPos = new THREE.Vector3(16.5, 4.3, 21.5);
   private readonly lookAtTarget = new THREE.Vector3(1.2, 2.5, -0.5);
+  private readonly shipOrigin = new THREE.Vector3(1.5, 0.05, -0.5);
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   ngAfterViewInit(): void {
@@ -279,7 +335,6 @@ export class HeroPrototypeComponent implements AfterViewInit {
       this.viewportWidth = host.clientWidth || 1280;
       this.viewportHeight = host.clientHeight || 720;
 
-      // Avoid 4x MSAA bandwidth overhead; rely on adaptive DPR for sharp edges & 45-60 FPS
       const renderer = new THREE.WebGLRenderer({
         antialias: false,
         powerPreference: 'high-performance',
@@ -297,7 +352,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
       this.isSoftwareRenderer.set(softwareGpu);
 
       const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0xc98f5c, 0.0045);
+      scene.fog = new THREE.FogExp2(0xc98f5c, 0.0042);
 
       const camera = new THREE.PerspectiveCamera(
         40,
@@ -364,6 +419,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
+        uTime: { value: 0 },
         uZenithColor: { value: new THREE.Color(0x163a5f) },
         uMidSkyColor: { value: new THREE.Color(0x3a5d7c) },
         uHorizonColor: { value: new THREE.Color(0xc98f5c) },
@@ -375,6 +431,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
     });
 
     scene.add(new THREE.Mesh(skyGeo, skyMat));
+    this.skyMaterial = skyMat;
     this.disposables.push(skyGeo, skyMat);
   }
 
@@ -407,6 +464,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
         uHorizonColor: { value: new THREE.Color(0xc48b5a) },
         uSunColor: { value: new THREE.Color(0xffd088) },
         uFogColor: { value: new THREE.Color(0xc98f5c) },
+        uShipPos: { value: this.shipOrigin.clone() },
       },
       vertexShader: OCEAN_VERTEX_SHADER,
       fragmentShader: OCEAN_FRAGMENT_SHADER,
@@ -417,66 +475,166 @@ export class HeroPrototypeComponent implements AfterViewInit {
     this.disposables.push(oceanGeo, oceanMat);
   }
 
+  private createContainerTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') {
+      return null;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return null;
+    }
+
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillRect(0, 0, 128, 64);
+
+    // Corrugated vertical ribs
+    for (let x = 4; x < 124; x += 6) {
+      ctx.fillStyle = x % 12 === 4 ? '#c4c4c4' : '#ffffff';
+      ctx.fillRect(x, 4, 3, 56);
+    }
+
+    // Top/bottom structural frame rails
+    ctx.strokeStyle = '#9a9a9a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 124, 60);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.disposables.push(tex);
+    return tex;
+  }
+
+  private createHullBumpTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') {
+      return null;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return null;
+    }
+
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 128, 64);
+
+    // Subtle steel plate weld lines
+    ctx.strokeStyle = '#626262';
+    ctx.lineWidth = 1;
+    for (let y = 16; y < 64; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(128, y);
+      ctx.stroke();
+    }
+    for (let x = 16; x < 128; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 64);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 2);
+    this.disposables.push(tex);
+    return tex;
+  }
+
   private addCargoShip(scene: THREE.Scene): void {
     const ship = new THREE.Group();
+    const hullBump = this.createHullBumpTexture();
+    const containerTex = this.createContainerTexture();
 
     const hullMat = new THREE.MeshStandardMaterial({
-      color: 0x152d44,
-      roughness: 0.45,
-      metalness: 0.4,
+      color: 0x102a43,
+      roughness: 0.44,
+      metalness: 0.45,
+      bumpMap: hullBump,
+      bumpScale: 0.03,
     });
     const antiFoulingMat = new THREE.MeshStandardMaterial({
       color: 0x6e312b,
-      roughness: 0.58,
-      metalness: 0.2,
+      roughness: 0.56,
+      metalness: 0.22,
     });
     const deckMat = new THREE.MeshStandardMaterial({
-      color: 0x204260,
-      roughness: 0.6,
+      color: 0x1a3954,
+      roughness: 0.62,
       metalness: 0.2,
+    });
+    const darkSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x0b1929,
+      roughness: 0.55,
+      metalness: 0.5,
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
       color: 0xb68b55,
-      roughness: 0.35,
-      metalness: 0.65,
+      roughness: 0.34,
+      metalness: 0.68,
     });
     const superMat = new THREE.MeshStandardMaterial({
-      color: 0xe6e8eb,
-      roughness: 0.45,
+      color: 0xe9ecef,
+      roughness: 0.44,
       metalness: 0.15,
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0x091826,
-      emissive: 0xc9965b,
-      emissiveIntensity: 1.05,
+      emissive: 0xdca563,
+      emissiveIntensity: 1.15,
       roughness: 0.2,
-      metalness: 0.8,
+      metalness: 0.85,
     });
+    const portLightMat = new THREE.MeshBasicMaterial({ color: 0xe05252 });
+    const starboardLightMat = new THREE.MeshBasicMaterial({ color: 0x45c486 });
 
-    this.disposables.push(hullMat, antiFoulingMat, deckMat, bronzeMat, superMat, glassMat);
+    this.disposables.push(
+      hullMat,
+      antiFoulingMat,
+      deckMat,
+      darkSteelMat,
+      bronzeMat,
+      superMat,
+      glassMat,
+      portLightMat,
+      starboardLightMat,
+    );
 
+    // Sculpted hull footprint with flared bow & tapered stern transom
     const hullProfile = new THREE.Shape();
-    hullProfile.moveTo(0, -13.4);
-    hullProfile.quadraticCurveTo(2.1, -10.5, 2.45, -6.5);
-    hullProfile.lineTo(2.45, 9.6);
-    hullProfile.quadraticCurveTo(2.35, 11.2, 1.5, 11.6);
-    hullProfile.lineTo(-1.5, 11.6);
-    hullProfile.quadraticCurveTo(-2.35, 11.2, -2.45, 9.6);
-    hullProfile.lineTo(-2.45, -6.5);
-    hullProfile.quadraticCurveTo(-2.1, -10.5, 0, -13.4);
+    hullProfile.moveTo(0, -13.8);
+    hullProfile.quadraticCurveTo(2.15, -10.8, 2.5, -6.4);
+    hullProfile.lineTo(2.5, 9.6);
+    hullProfile.quadraticCurveTo(2.35, 11.4, 1.55, 11.9);
+    hullProfile.lineTo(-1.55, 11.9);
+    hullProfile.quadraticCurveTo(-2.35, 11.4, -2.5, 9.6);
+    hullProfile.lineTo(-2.5, -6.4);
+    hullProfile.quadraticCurveTo(-2.15, -10.8, 0, -13.8);
 
     const lowerHullGeo = new THREE.ExtrudeGeometry(hullProfile, {
-      depth: 0.85,
+      depth: 0.88,
       bevelEnabled: false,
       curveSegments: 8,
     });
     lowerHullGeo.rotateX(Math.PI / 2);
     const lowerHull = new THREE.Mesh(lowerHullGeo, antiFoulingMat);
-    lowerHull.position.y = 0.55;
+    lowerHull.position.y = 0.56;
     ship.add(lowerHull);
 
+    // Bulbous bow fairing at waterline
+    const bulbGeo = new THREE.SphereGeometry(0.68, 10, 8);
+    bulbGeo.scale(0.65, 0.72, 2.1);
+    const bulb = new THREE.Mesh(bulbGeo, antiFoulingMat);
+    bulb.position.set(0, 0.25, -13.6);
+    ship.add(bulb);
+
     const upperHullGeo = new THREE.ExtrudeGeometry(hullProfile, {
-      depth: 1.75,
+      depth: 1.82,
       bevelEnabled: true,
       bevelThickness: 0.08,
       bevelSize: 0.06,
@@ -485,9 +643,10 @@ export class HeroPrototypeComponent implements AfterViewInit {
     });
     upperHullGeo.rotateX(Math.PI / 2);
     const upperHull = new THREE.Mesh(upperHullGeo, hullMat);
-    upperHull.position.y = 2.28;
+    upperHull.position.y = 2.34;
     ship.add(upperHull);
 
+    // Bronze sheer/waterline trim
     const trimGeo = new THREE.ExtrudeGeometry(hullProfile, {
       depth: 0.14,
       bevelEnabled: false,
@@ -496,7 +655,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
     trimGeo.rotateX(Math.PI / 2);
     const trim = new THREE.Mesh(trimGeo, bronzeMat);
     trim.scale.set(1.015, 1, 1.005);
-    trim.position.y = 0.7;
+    trim.position.y = 0.72;
     ship.add(trim);
 
     const deckGeo = new THREE.ExtrudeGeometry(hullProfile, {
@@ -507,81 +666,186 @@ export class HeroPrototypeComponent implements AfterViewInit {
     deckGeo.rotateX(Math.PI / 2);
     const deck = new THREE.Mesh(deckGeo, deckMat);
     deck.scale.set(0.95, 1, 0.98);
-    deck.position.y = 2.38;
+    deck.position.y = 2.44;
     ship.add(deck);
 
-    const forecastleGeo = new THREE.BoxGeometry(3.2, 0.55, 3.4);
+    // Raised forecastle bow deck + anchor pockets + bow bulwark
+    const forecastleGeo = new THREE.BoxGeometry(3.2, 0.62, 3.6);
     const forecastle = new THREE.Mesh(forecastleGeo, hullMat);
-    forecastle.position.set(0, 2.55, -9.8);
+    forecastle.position.set(0, 2.66, -9.9);
     ship.add(forecastle);
 
-    const deckHouse1Geo = new THREE.BoxGeometry(3.8, 1.6, 3.0);
+    const anchorGeo = new THREE.BoxGeometry(0.18, 0.45, 0.36);
+    const portAnchor = new THREE.Mesh(anchorGeo, bronzeMat);
+    portAnchor.position.set(-1.35, 1.85, -11.4);
+    portAnchor.rotation.y = 0.45;
+    ship.add(portAnchor);
+
+    const stbdAnchor = new THREE.Mesh(anchorGeo, bronzeMat);
+    stbdAnchor.position.set(1.35, 1.85, -11.4);
+    stbdAnchor.rotation.y = -0.45;
+    ship.add(stbdAnchor);
+
+    // Hatch covers under container bays
+    const hatchGeo = new THREE.BoxGeometry(4.2, 0.18, 2.5);
+    const zBays = [-6.8, -4.1, -1.4, 1.3, 4.0];
+    for (const z of zBays) {
+      const hatch = new THREE.Mesh(hatchGeo, darkSteelMat);
+      hatch.position.set(0, 2.52, z);
+      ship.add(hatch);
+    }
+
+    // Perimeter deck railings (1 lightweight LineSegments draw call)
+    const railPoints: number[] = [];
+    const hullEdges: Array<[number, number]> = [
+      [0, -13.4],
+      [-2.0, -10.2],
+      [-2.38, -6.2],
+      [-2.38, 9.5],
+      [-1.5, 11.6],
+      [1.5, 11.6],
+      [2.38, 9.5],
+      [2.38, -6.2],
+      [2.0, -10.2],
+      [0, -13.4],
+    ];
+    for (let i = 0; i < hullEdges.length - 1; i++) {
+      const [x1, z1] = hullEdges[i];
+      const [x2, z2] = hullEdges[i + 1];
+      const yBase = z1 < -8.2 && z2 < -8.2 ? 2.98 : 2.46;
+      const yTop = yBase + 0.32;
+      railPoints.push(x1, yTop, z1, x2, yTop, z2);
+      railPoints.push(x1, yBase, z1, x1, yTop, z1);
+    }
+    const railGeo = new THREE.BufferGeometry();
+    railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPoints, 3));
+    const railMat = new THREE.LineBasicMaterial({ color: 0xbfd0e0, transparent: true, opacity: 0.72 });
+    ship.add(new THREE.LineSegments(railGeo, railMat));
+
+    // Lashing bridges between container bays
+    const lashingGeo = new THREE.BoxGeometry(4.1, 1.65, 0.1);
+    for (const z of [-5.45, -2.75, -0.05, 2.65]) {
+      const lashing = new THREE.Mesh(lashingGeo, darkSteelMat);
+      lashing.position.set(0, 3.3, z);
+      ship.add(lashing);
+    }
+
+    // Tiered aft accommodation & navigation bridge
+    const deckHouse1Geo = new THREE.BoxGeometry(3.85, 1.65, 3.2);
     const deckHouse1 = new THREE.Mesh(deckHouse1Geo, superMat);
-    deckHouse1.position.set(0, 3.15, 7.6);
+    deckHouse1.position.set(0, 3.22, 7.7);
     ship.add(deckHouse1);
 
-    const deckHouse2Geo = new THREE.BoxGeometry(3.4, 1.15, 2.4);
+    const cabinStripGeo = new THREE.BoxGeometry(3.9, 0.2, 2.7);
+    const cabinStrip = new THREE.Mesh(cabinStripGeo, glassMat);
+    cabinStrip.position.set(0, 3.55, 7.65);
+    ship.add(cabinStrip);
+
+    const deckHouse2Geo = new THREE.BoxGeometry(3.45, 1.15, 2.5);
     const deckHouse2 = new THREE.Mesh(deckHouse2Geo, superMat);
-    deckHouse2.position.set(0, 4.45, 7.7);
+    deckHouse2.position.set(0, 4.55, 7.8);
     ship.add(deckHouse2);
 
-    const bridgeGeo = new THREE.BoxGeometry(4.85, 0.72, 1.55);
+    const cabinStrip2 = new THREE.Mesh(cabinStripGeo, glassMat);
+    cabinStrip2.scale.set(0.9, 0.9, 0.85);
+    cabinStrip2.position.set(0, 4.65, 7.75);
+    ship.add(cabinStrip2);
+
+    const bridgeGeo = new THREE.BoxGeometry(4.95, 0.75, 1.6);
     const bridge = new THREE.Mesh(bridgeGeo, superMat);
-    bridge.position.set(0, 5.35, 7.3);
+    bridge.position.set(0, 5.45, 7.35);
     ship.add(bridge);
 
-    const bridgeGlassGeo = new THREE.BoxGeometry(4.65, 0.34, 1.6);
+    const bridgeGlassGeo = new THREE.BoxGeometry(4.75, 0.34, 1.65);
     const bridgeGlass = new THREE.Mesh(bridgeGlassGeo, glassMat);
-    bridgeGlass.position.set(0, 5.4, 7.26);
+    bridgeGlass.position.set(0, 5.5, 7.31);
     ship.add(bridgeGlass);
 
-    const funnelGeo = new THREE.BoxGeometry(1.15, 1.6, 1.6);
+    // Port & Starboard lifeboat pods on aft davits
+    const lifeboatGeo = new THREE.CapsuleGeometry(0.24, 0.85, 4, 8);
+    lifeboatGeo.rotateX(Math.PI / 2);
+    const portLifeboat = new THREE.Mesh(lifeboatGeo, bronzeMat);
+    portLifeboat.position.set(-2.15, 3.25, 8.2);
+    ship.add(portLifeboat);
+
+    const stbdLifeboat = new THREE.Mesh(lifeboatGeo, bronzeMat);
+    stbdLifeboat.position.set(2.15, 3.25, 8.2);
+    ship.add(stbdLifeboat);
+
+    // Port (red) and Starboard (green) navigation wing sidelights
+    const navLightGeo = new THREE.SphereGeometry(0.08, 6, 6);
+    const portNav = new THREE.Mesh(navLightGeo, portLightMat);
+    portNav.position.set(-2.45, 5.65, 7.3);
+    ship.add(portNav);
+
+    const stbdNav = new THREE.Mesh(navLightGeo, starboardLightMat);
+    stbdNav.position.set(2.45, 5.65, 7.3);
+    ship.add(stbdNav);
+
+    // Funnel with bronze collar & dual exhaust stacks
+    const funnelGeo = new THREE.BoxGeometry(1.2, 1.65, 1.7);
     const funnel = new THREE.Mesh(funnelGeo, hullMat);
-    funnel.position.set(0, 4.7, 9.5);
+    funnel.position.set(0, 4.75, 9.65);
     ship.add(funnel);
 
-    const funnelBandGeo = new THREE.BoxGeometry(1.2, 0.32, 1.64);
+    const funnelBandGeo = new THREE.BoxGeometry(1.25, 0.34, 1.74);
     const funnelBand = new THREE.Mesh(funnelBandGeo, bronzeMat);
-    funnelBand.position.set(0, 5.2, 9.5);
+    funnelBand.position.set(0, 5.25, 9.65);
     ship.add(funnelBand);
 
-    const mastGeo = new THREE.CylinderGeometry(0.05, 0.1, 2.3, 6);
+    const exhaustGeo = new THREE.CylinderGeometry(0.16, 0.18, 0.45, 8);
+    const ex1 = new THREE.Mesh(exhaustGeo, darkSteelMat);
+    ex1.position.set(-0.22, 5.72, 9.75);
+    ship.add(ex1);
+    const ex2 = new THREE.Mesh(exhaustGeo, darkSteelMat);
+    ex2.position.set(0.22, 5.72, 9.75);
+    ship.add(ex2);
+
+    // Radar mast, dual scanners & beacon
+    const mastGeo = new THREE.CylinderGeometry(0.05, 0.1, 2.4, 6);
     const mast = new THREE.Mesh(mastGeo, superMat);
-    mast.position.set(0, 6.8, 7.3);
+    mast.position.set(0, 6.9, 7.35);
     ship.add(mast);
 
-    const radarBarGeo = new THREE.BoxGeometry(1.3, 0.08, 0.14);
-    const radarBar = new THREE.Mesh(radarBarGeo, superMat);
-    radarBar.position.set(0, 7.45, 7.3);
-    ship.add(radarBar);
+    const radarMainGeo = new THREE.BoxGeometry(1.4, 0.08, 0.14);
+    const radarMain = new THREE.Mesh(radarMainGeo, superMat);
+    radarMain.position.set(0, 7.55, 7.35);
+    ship.add(radarMain);
+
+    const radarYardGeo = new THREE.BoxGeometry(0.95, 0.06, 0.1);
+    const radarYard = new THREE.Mesh(radarYardGeo, superMat);
+    radarYard.position.set(0, 6.95, 7.35);
+    ship.add(radarYard);
 
     const beaconGeo = new THREE.SphereGeometry(0.11, 8, 8);
     const beacon = new THREE.Mesh(beaconGeo, glassMat);
-    beacon.position.set(0, 7.98, 7.3);
+    beacon.position.set(0, 8.12, 7.35);
     ship.add(beacon);
 
-    const bowMastGeo = new THREE.CylinderGeometry(0.04, 0.07, 1.7, 6);
+    // Forward mast near bow
+    const bowMastGeo = new THREE.CylinderGeometry(0.04, 0.07, 1.85, 6);
     const bowMast = new THREE.Mesh(bowMastGeo, superMat);
-    bowMast.position.set(0, 3.65, -10.8);
+    bowMast.position.set(0, 3.85, -11.0);
     ship.add(bowMast);
 
+    // Batched corrugated containers via 1 InstancedMesh draw call
     const containerGeo = new THREE.BoxGeometry(0.88, 0.78, 2.45);
     const containerMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.52,
-      metalness: 0.25,
+      map: containerTex,
+      roughness: 0.48,
+      metalness: 0.28,
     });
 
     const palette = [
-      new THREE.Color(0x102a43),
-      new THREE.Color(0x1d4266),
-      new THREE.Color(0x4b647d),
-      new THREE.Color(0xb68b55),
-      new THREE.Color(0xcfd3d6),
-      new THREE.Color(0x6e352e),
+      new THREE.Color(0x102a43), // Ocean Navy
+      new THREE.Color(0x1d4266), // Maritime Blue
+      new THREE.Color(0x4b647d), // Slate
+      new THREE.Color(0xb68b55), // Muted Bronze
+      new THREE.Color(0xd6dadf), // Off-white
+      new THREE.Color(0x6e352e), // Maritime Rust
     ];
 
-    const zBays = [-6.8, -4.1, -1.4, 1.3, 4.0];
     const xCols = [-1.52, -0.52, 0.52, 1.52];
     const maxCount = zBays.length * xCols.length * 4;
     const containers = new THREE.InstancedMesh(containerGeo, containerMat, maxCount);
@@ -596,7 +860,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
           if (tier === 3 && (bayIdx * 5 + colIdx) % 3 === 1) {
             continue;
           }
-          dummy.position.set(x, 2.82 + tier * 0.82, z);
+          dummy.position.set(x, 2.98 + tier * 0.82, z);
           dummy.updateMatrix();
           containers.setMatrixAt(idx, dummy.matrix);
           const color = palette[(bayIdx * 7 + colIdx * 3 + tier) % palette.length];
@@ -613,28 +877,59 @@ export class HeroPrototypeComponent implements AfterViewInit {
     }
     ship.add(containers);
 
+    // Subtle Kelvin bow wake ribbon along waterline
+    const wakeGeo = new THREE.PlaneGeometry(11.5, 29);
+    wakeGeo.rotateX(-Math.PI / 2);
+    const wakeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uFoamColor: { value: new THREE.Color(0xe6d6c3) },
+      },
+      vertexShader: WAKE_VERTEX_SHADER,
+      fragmentShader: WAKE_FRAGMENT_SHADER,
+    });
+    const wakeMesh = new THREE.Mesh(wakeGeo, wakeMat);
+    wakeMesh.position.set(0, 0.08, 1.2);
+    ship.add(wakeMesh);
+    this.wakeMaterial = wakeMat;
+
     this.disposables.push(
       lowerHullGeo,
+      bulbGeo,
       upperHullGeo,
       trimGeo,
       deckGeo,
       forecastleGeo,
+      anchorGeo,
+      hatchGeo,
+      railGeo,
+      railMat,
+      lashingGeo,
       deckHouse1Geo,
+      cabinStripGeo,
       deckHouse2Geo,
       bridgeGeo,
       bridgeGlassGeo,
+      lifeboatGeo,
+      navLightGeo,
       funnelGeo,
       funnelBandGeo,
+      exhaustGeo,
       mastGeo,
-      radarBarGeo,
+      radarMainGeo,
+      radarYardGeo,
       beaconGeo,
       bowMastGeo,
       containerGeo,
       containerMat,
+      wakeGeo,
+      wakeMat,
     );
 
     ship.rotation.y = -0.62;
-    ship.position.set(1.5, 0.05, -0.5);
+    ship.position.copy(this.shipOrigin);
     scene.add(ship);
     this.shipGroup = ship;
   }
@@ -675,7 +970,9 @@ export class HeroPrototypeComponent implements AfterViewInit {
 
     const backingW = Math.round(this.viewportWidth * targetDpr);
     const backingH = Math.round(this.viewportHeight * targetDpr);
-    this.canvasResolution.set(`${this.viewportWidth}×${this.viewportHeight} (${backingW}×${backingH} px)`);
+    this.canvasResolution.set(
+      `${this.viewportWidth}×${this.viewportHeight} (${backingW}×${backingH} px)`,
+    );
 
     if (this.oceanMaterial) {
       this.oceanMaterial.uniforms['uDetailLevel'].value = detailLevel;
@@ -783,6 +1080,10 @@ export class HeroPrototypeComponent implements AfterViewInit {
     this.camera.position.y += (targetY - this.camera.position.y) * 0.06;
     this.camera.lookAt(this.lookAtTarget);
 
+    if (this.skyMaterial) {
+      this.skyMaterial.uniforms['uTime'].value = elapsed;
+    }
+
     if (this.oceanMaterial) {
       this.oceanMaterial.uniforms['uTime'].value = elapsed;
       (this.oceanMaterial.uniforms['uCameraPos'].value as THREE.Vector3).copy(
@@ -790,8 +1091,12 @@ export class HeroPrototypeComponent implements AfterViewInit {
       );
     }
 
+    if (this.wakeMaterial) {
+      this.wakeMaterial.uniforms['uTime'].value = elapsed;
+    }
+
     if (this.shipGroup) {
-      this.shipGroup.position.y = 0.05 + Math.sin(elapsed * 0.85) * 0.14;
+      this.shipGroup.position.y = this.shipOrigin.y + Math.sin(elapsed * 0.85) * 0.14;
       this.shipGroup.rotation.z = Math.sin(elapsed * 0.68) * 0.018;
       this.shipGroup.rotation.x = Math.cos(elapsed * 0.52) * 0.012;
     }
@@ -853,7 +1158,9 @@ export class HeroPrototypeComponent implements AfterViewInit {
     }
     this.scene = null;
     this.camera = null;
+    this.skyMaterial = null;
     this.oceanMaterial = null;
+    this.wakeMaterial = null;
     this.shipGroup = null;
   }
 }
