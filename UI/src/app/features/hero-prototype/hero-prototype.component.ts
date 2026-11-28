@@ -12,6 +12,39 @@ import {
 import * as THREE from 'three';
 
 type QualityTier = 'high' | 'medium' | 'low';
+type CameraPresetId = 'hero' | 'bridge' | 'horizon';
+
+interface CameraPreset {
+  id: CameraPresetId;
+  label: string;
+  position: THREE.Vector3;
+  lookAt: THREE.Vector3;
+  fov: number;
+}
+
+const CAMERA_PRESETS: Record<CameraPresetId, CameraPreset> = {
+  hero: {
+    id: 'hero',
+    label: 'Hero Bow',
+    position: new THREE.Vector3(16.5, 4.3, 21.5),
+    lookAt: new THREE.Vector3(1.2, 2.5, -0.5),
+    fov: 40,
+  },
+  bridge: {
+    id: 'bridge',
+    label: 'Bridge & Deck',
+    position: new THREE.Vector3(10.8, 6.2, 13.8),
+    lookAt: new THREE.Vector3(0.4, 3.4, 2.2),
+    fov: 38,
+  },
+  horizon: {
+    id: 'horizon',
+    label: 'Horizon Wide',
+    position: new THREE.Vector3(23.5, 6.8, 28.5),
+    lookAt: new THREE.Vector3(0.5, 2.2, -1.5),
+    fov: 42,
+  },
+};
 
 const SKY_VERTEX_SHADER = /* glsl */ `
   varying vec3 vDir;
@@ -147,10 +180,10 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
     float invNdv2 = invNdv * invNdv;
     float fresnel = clamp(0.06 + 0.88 * (invNdv2 * invNdv2), 0.0, 1.0);
 
-    // Subtle subsurface scatter on backlit crests
+    // Subtle subsurface scatter on backlit crests + warm sunset reflection boost
     float crestFactor = smoothstep(-0.25, 0.45, vWaveHeight);
-    float backScatter = max(dot(viewDir, -uSunDir), 0.0) * crestFactor * 0.35;
-    vec3 waterColor = mix(uDeepColor, uCrestColor, crestFactor * 0.65 + backScatter);
+    float backScatter = max(dot(viewDir, -uSunDir), 0.0) * crestFactor * 0.42;
+    vec3 waterColor = mix(uDeepColor, uCrestColor, crestFactor * 0.68 + backScatter);
 
     vec3 reflectDir = reflect(-viewDir, normal);
     float skyGrad = sqrt(clamp(reflectDir.y, 0.0, 1.0));
@@ -235,6 +268,12 @@ export class HeroPrototypeComponent implements AfterViewInit {
   protected readonly canvasResolution = signal<string>('');
   protected readonly gpuInfo = signal<string>('');
   protected readonly isSoftwareRenderer = signal(false);
+  protected readonly activePreset = signal<CameraPresetId>('hero');
+  protected readonly cameraPresets: readonly CameraPreset[] = [
+    CAMERA_PRESETS.hero,
+    CAMERA_PRESETS.bridge,
+    CAMERA_PRESETS.horizon,
+  ];
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -251,8 +290,14 @@ export class HeroPrototypeComponent implements AfterViewInit {
   private isDocumentVisible = true;
   private pointerX = 0;
   private pointerY = 0;
+  private smoothedPointerX = 0;
+  private smoothedPointerY = 0;
   private elapsedAccum = 0;
+  private choreographyProgress = 0;
+  private choreographyActive = true;
+  private readonly choreographyDuration = 9.0;
   private lastFrameTime = 0;
+  private lastDt = 1 / 60;
   private fpsFrames = 0;
   private fpsWindowStart = 0;
   private lowFpsStreak = 0;
@@ -260,8 +305,37 @@ export class HeroPrototypeComponent implements AfterViewInit {
   private viewportWidth = 1280;
   private viewportHeight = 720;
 
-  private readonly baseCamPos = new THREE.Vector3(16.5, 4.3, 21.5);
-  private readonly lookAtTarget = new THREE.Vector3(1.2, 2.5, -0.5);
+  // 4-stage maritime commercial camera spline:
+  // 1) Wide establishing -> 2) Diagonal bow sweep -> 3) Broadside length track -> 4) 3/4 Hero
+  private readonly cameraSpline = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-16.0, 11.5, 32.0),
+      new THREE.Vector3(23.0, 4.2, -6.5),
+      new THREE.Vector3(24.5, 5.4, 10.5),
+      CAMERA_PRESETS.hero.position.clone(),
+    ],
+    false,
+    'centripetal',
+    0.5,
+  );
+
+  private readonly lookAtSpline = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(1.5, 2.5, -1.0),
+      new THREE.Vector3(7.5, 2.5, -8.5),
+      new THREE.Vector3(0.5, 3.2, 0.5),
+      CAMERA_PRESETS.hero.lookAt.clone(),
+    ],
+    false,
+    'centripetal',
+    0.5,
+  );
+
+  // Pre-allocated vectors for zero-GC per-frame camera interpolation
+  private readonly currentLookAt = CAMERA_PRESETS.hero.lookAt.clone();
+  private readonly desiredCamPos = new THREE.Vector3();
+  private readonly desiredLookAt = new THREE.Vector3();
+  private readonly offsetVec = new THREE.Vector3();
   private readonly shipOrigin = new THREE.Vector3(1.5, 0.05, -0.5);
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
@@ -309,6 +383,30 @@ export class HeroPrototypeComponent implements AfterViewInit {
     this.syncLoopState();
   }
 
+  protected selectCameraPreset(presetId: CameraPresetId): void {
+    this.activePreset.set(presetId);
+    this.choreographyActive = false;
+    this.choreographyProgress = 1;
+    if (this.reducedMotion()) {
+      this.snapCameraToPreset(presetId);
+      this.renderSingleFrame(this.elapsedAccum);
+    }
+  }
+
+  protected replayChoreography(): void {
+    if (this.reducedMotion()) {
+      return;
+    }
+    this.activePreset.set('hero');
+    this.choreographyProgress = 0;
+    this.choreographyActive = true;
+    if (this.camera) {
+      this.cameraSpline.getPoint(0, this.camera.position);
+      this.lookAtSpline.getPoint(0, this.currentLookAt);
+      this.camera.lookAt(this.currentLookAt);
+    }
+  }
+
   protected onPointerMove(event: PointerEvent): void {
     if (this.reducedMotion() || this.forceFallback()) {
       return;
@@ -319,8 +417,10 @@ export class HeroPrototypeComponent implements AfterViewInit {
     }
     const rect = host.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      this.pointerX = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-      this.pointerY = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+      const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+      const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+      this.pointerX = Math.max(-1, Math.min(1, nx));
+      this.pointerY = Math.max(-1, Math.min(1, ny));
     }
   }
 
@@ -355,13 +455,24 @@ export class HeroPrototypeComponent implements AfterViewInit {
       scene.fog = new THREE.FogExp2(0xc98f5c, 0.0042);
 
       const camera = new THREE.PerspectiveCamera(
-        40,
+        CAMERA_PRESETS.hero.fov,
         this.viewportWidth / this.viewportHeight,
         0.5,
         280,
       );
-      camera.position.copy(this.baseCamPos);
-      camera.lookAt(this.lookAtTarget);
+
+      if (this.reducedMotion()) {
+        this.choreographyActive = false;
+        this.choreographyProgress = 1;
+        camera.position.copy(CAMERA_PRESETS.hero.position);
+        this.currentLookAt.copy(CAMERA_PRESETS.hero.lookAt);
+      } else {
+        this.choreographyActive = true;
+        this.choreographyProgress = 0;
+        this.cameraSpline.getPoint(0, camera.position);
+        this.lookAtSpline.getPoint(0, this.currentLookAt);
+      }
+      camera.lookAt(this.currentLookAt);
 
       const sunDir = new THREE.Vector3(-0.58, 0.14, -0.8).normalize();
 
@@ -436,14 +547,16 @@ export class HeroPrototypeComponent implements AfterViewInit {
   }
 
   private addLighting(scene: THREE.Scene, sunDir: THREE.Vector3): void {
-    const hemi = new THREE.HemisphereLight(0xa3c4e2, 0x24425c, 1.55);
+    const hemi = new THREE.HemisphereLight(0xa8c8e6, 0x26445e, 1.6);
     scene.add(hemi);
 
-    const horizonRim = new THREE.DirectionalLight(0xffc67d, 2.8);
+    // Primary golden-hour sunset rim light for crisp container & superstructure highlights
+    const horizonRim = new THREE.DirectionalLight(0xffcb82, 2.95);
     horizonRim.position.copy(sunDir).multiplyScalar(45);
     scene.add(horizonRim);
 
-    const keyFill = new THREE.DirectionalLight(0x9bc2e6, 1.45);
+    // Cool coastal sky fill preserving shadow detail across Ocean Navy hull plating
+    const keyFill = new THREE.DirectionalLight(0x9fc4e8, 1.5);
     keyFill.position.set(24, 20, 22);
     scene.add(keyFill);
   }
@@ -456,13 +569,13 @@ export class HeroPrototypeComponent implements AfterViewInit {
       uniforms: {
         uTime: { value: 0 },
         uDetailLevel: { value: 1.0 },
-        uCameraPos: { value: this.baseCamPos.clone() },
+        uCameraPos: { value: CAMERA_PRESETS.hero.position.clone() },
         uSunDir: { value: sunDir },
         uDeepColor: { value: new THREE.Color(0x0c2d48) },
-        uCrestColor: { value: new THREE.Color(0x1d4e73) },
+        uCrestColor: { value: new THREE.Color(0x1f5278) },
         uSkyColor: { value: new THREE.Color(0x285175) },
-        uHorizonColor: { value: new THREE.Color(0xc48b5a) },
-        uSunColor: { value: new THREE.Color(0xffd088) },
+        uHorizonColor: { value: new THREE.Color(0xc88f5c) },
+        uSunColor: { value: new THREE.Color(0xffd28c) },
         uFogColor: { value: new THREE.Color(0xc98f5c) },
         uShipPos: { value: this.shipOrigin.clone() },
       },
@@ -1040,6 +1153,7 @@ export class HeroPrototypeComponent implements AfterViewInit {
       const tick = (now: number): void => {
         const dt = Math.min((now - this.lastFrameTime) * 0.001, 0.1);
         this.lastFrameTime = now;
+        this.lastDt = dt;
         this.elapsedAccum += dt;
 
         this.renderSingleFrame(this.elapsedAccum);
@@ -1069,16 +1183,95 @@ export class HeroPrototypeComponent implements AfterViewInit {
     }
   }
 
+  private snapCameraToPreset(presetId: CameraPresetId): void {
+    if (!this.camera) {
+      return;
+    }
+    const preset = CAMERA_PRESETS[presetId];
+    const aspect = this.viewportWidth / Math.max(this.viewportHeight, 1);
+    const mobilePullback = aspect < 1 ? Math.min(1.38, 1 + (1 - aspect) * 0.55) : 1;
+
+    this.camera.position.copy(preset.position).multiplyScalar(mobilePullback);
+    this.currentLookAt.copy(preset.lookAt);
+    this.camera.fov = aspect < 1 ? preset.fov + 4 : preset.fov;
+    this.camera.updateProjectionMatrix();
+    this.camera.lookAt(this.currentLookAt);
+  }
+
   private renderSingleFrame(elapsed: number): void {
     if (!this.renderer || !this.scene || !this.camera) {
       return;
     }
 
-    const targetX = this.baseCamPos.x + Math.sin(elapsed * 0.18) * 0.7 + this.pointerX * 1.1;
-    const targetY = this.baseCamPos.y + Math.cos(elapsed * 0.22) * 0.25 - this.pointerY * 0.45;
-    this.camera.position.x += (targetX - this.camera.position.x) * 0.06;
-    this.camera.position.y += (targetY - this.camera.position.y) * 0.06;
-    this.camera.lookAt(this.lookAtTarget);
+    const dt = this.lastDt;
+    const preset = CAMERA_PRESETS[this.activePreset()];
+    const aspect = this.viewportWidth / Math.max(this.viewportHeight, 1);
+    const isPortrait = aspect < 1;
+    // Responsive framing: gently pull back and widen FOV on mobile portrait screens
+    const distanceScale = isPortrait ? Math.min(1.38, 1 + (1 - aspect) * 0.55) : 1;
+    const targetFov = isPortrait ? preset.fov + 4 : preset.fov;
+
+    if (this.reducedMotion()) {
+      this.snapCameraToPreset(this.activePreset());
+    } else {
+      // Damped subtle pointer parallax
+      const pointerDamp = 1 - Math.exp(-5.0 * dt);
+      this.smoothedPointerX += (this.pointerX - this.smoothedPointerX) * pointerDamp;
+      this.smoothedPointerY += (this.pointerY - this.smoothedPointerY) * pointerDamp;
+
+      const parallaxScale = isPortrait ? 0.35 : 1.0;
+
+      if (this.choreographyActive && this.choreographyProgress < 1) {
+        this.choreographyProgress = Math.min(
+          1,
+          this.choreographyProgress + dt / this.choreographyDuration,
+        );
+        // Quintic smootherstep for smooth acceleration & deceleration across all 4 stages
+        const t = this.choreographyProgress;
+        const eased = t * t * t * (t * (t * 6 - 15) + 10);
+
+        this.cameraSpline.getPoint(eased, this.desiredCamPos);
+        this.lookAtSpline.getPoint(eased, this.desiredLookAt);
+
+        if (isPortrait) {
+          this.offsetVec.subVectors(this.desiredCamPos, this.desiredLookAt).multiplyScalar(distanceScale);
+          this.desiredCamPos.copy(this.desiredLookAt).add(this.offsetVec);
+        }
+
+        // Subtle blend-in of pointer parallax as camera settles into final hero angle
+        const settleWeight = Math.max(0, (eased - 0.7) / 0.3);
+        this.desiredCamPos.x += this.smoothedPointerX * 0.85 * parallaxScale * settleWeight;
+        this.desiredCamPos.y -= this.smoothedPointerY * 0.38 * parallaxScale * settleWeight;
+
+        const splineDamp = 1 - Math.exp(-5.5 * dt);
+        this.camera.position.lerp(this.desiredCamPos, splineDamp);
+        this.currentLookAt.lerp(this.desiredLookAt, splineDamp);
+
+        if (this.choreographyProgress >= 1) {
+          this.choreographyActive = false;
+        }
+      } else {
+        const driftX = Math.sin(elapsed * 0.16) * 0.55 + this.smoothedPointerX * 0.95 * parallaxScale;
+        const driftY = Math.cos(elapsed * 0.21) * 0.22 - this.smoothedPointerY * 0.42 * parallaxScale;
+
+        this.desiredLookAt.copy(preset.lookAt);
+        this.offsetVec.subVectors(preset.position, preset.lookAt).multiplyScalar(distanceScale);
+        this.desiredCamPos.copy(this.desiredLookAt).add(this.offsetVec);
+        this.desiredCamPos.x += driftX;
+        this.desiredCamPos.y += driftY;
+
+        const camDamp = 1 - Math.exp(-3.4 * dt);
+        this.camera.position.lerp(this.desiredCamPos, camDamp);
+        this.currentLookAt.lerp(this.desiredLookAt, camDamp);
+      }
+
+      if (Math.abs(this.camera.fov - targetFov) > 0.02) {
+        const fovDamp = 1 - Math.exp(-3.4 * dt);
+        this.camera.fov += (targetFov - this.camera.fov) * fovDamp;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.lookAt(this.currentLookAt);
+    }
 
     if (this.skyMaterial) {
       this.skyMaterial.uniforms['uTime'].value = elapsed;

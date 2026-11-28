@@ -29,9 +29,33 @@
       <span class="text-label text-accent">Task 06 — Feasibility Prototype</span>
       <h1 class="text-h3 prototype-title">3D Maritime Hero Evaluation</h1>
       <p class="text-body-sm prototype-desc">
-        GPU shader ocean, sculpted container vessel via InstancedMesh, adaptive DPR, and visibility
-        pausing.
+        Cinematic sunset camera glide, controlled parallax, sculpted container vessel, and adaptive
+        GPU ocean shader.
       </p>
+
+      <div class="prototype-presets" role="group" aria-label="Camera viewpoints">
+        @for (preset of cameraPresets; track preset.id) {
+          <button
+            type="button"
+            class="btn btn--sm"
+            [class.btn--bronze-outline]="activePreset() === preset.id"
+            [class.btn--secondary]="activePreset() !== preset.id"
+            [attr.aria-pressed]="activePreset() === preset.id"
+            (click)="selectCameraPreset(preset.id)"
+          >
+            {{ preset.label }}
+          </button>
+        }
+        @if (!reducedMotion() && webglAvailable() && !forceFallback()) {
+          <button
+            type="button"
+            class="btn btn--text btn--sm"
+            (click)="replayChoreography()"
+          >
+            Replay Film
+          </button>
+        }
+      </div>
 
       <div class="prototype-meta">
         <span

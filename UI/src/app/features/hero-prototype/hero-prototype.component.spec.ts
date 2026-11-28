@@ -36,4 +36,37 @@ describe('HeroPrototypeComponent', () => {
     cmp.evaluateAdaptiveQuality(30);
     expect(cmp.qualityTier()).toBe('low');
   });
+
+  it('should switch camera viewpoints smoothly without errors', () => {
+    const fixture = TestBed.createComponent(HeroPrototypeComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const buttons = el.querySelectorAll('.prototype-presets button');
+    expect(buttons.length).toBe(3);
+
+    (buttons[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+
+    (buttons[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(buttons[2].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('should replay cinematic choreography and reset active preset to hero', () => {
+    const fixture = TestBed.createComponent(HeroPrototypeComponent);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance as unknown as {
+      activePreset: () => string;
+      selectCameraPreset: (id: 'hero' | 'bridge' | 'horizon') => void;
+      replayChoreography: () => void;
+    };
+
+    cmp.selectCameraPreset('bridge');
+    expect(cmp.activePreset()).toBe('bridge');
+
+    cmp.replayChoreography();
+    expect(cmp.activePreset()).toBe('hero');
+  });
 });
