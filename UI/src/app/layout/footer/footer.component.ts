@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PRIMARY_NAV_ITEMS } from '../../core/config/navigation.config';
+import {
+  FOOTER_CONTACT_PLACEHOLDERS,
+  FOOTER_LEGAL_LINKS,
+  FOOTER_LINK_GROUPS,
+} from '../../core/config/navigation.config';
+import { FooterContactInfo, FooterLinkGroup, NavSubItem } from '../../models/navigation.model';
 
 @Component({
   selector: 'app-footer',
@@ -11,6 +16,12 @@ import { PRIMARY_NAV_ITEMS } from '../../core/config/navigation.config';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FooterComponent {
-  protected readonly navItems = PRIMARY_NAV_ITEMS;
+  readonly description = input<string>(
+    'International trade, commodity trading, and export logistics connectivity.',
+  );
+  readonly linkGroups = input<readonly FooterLinkGroup[]>(FOOTER_LINK_GROUPS);
+  readonly contactInfo = input<FooterContactInfo>(FOOTER_CONTACT_PLACEHOLDERS);
+  readonly legalLinks = input<readonly NavSubItem[]>(FOOTER_LEGAL_LINKS);
+
   protected readonly currentYear = new Date().getFullYear();
 }

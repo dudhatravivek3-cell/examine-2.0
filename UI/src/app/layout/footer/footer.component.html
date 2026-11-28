@@ -1,18 +1,77 @@
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <div class="footer-brand">
-      <span class="footer-logo">EXAMINE V2</span>
-      <span class="footer-note">Frontend Foundation</span>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand-col">
+        <a class="footer-brand" routerLink="/" aria-label="EXAMINE Home">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 2L21 7V17L12 22L3 17V7L12 2Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+            <path d="M7 12H17M12 7V17" stroke="var(--color-bronze)" stroke-width="1.5" />
+          </svg>
+          <span>EXAMINE</span>
+        </a>
+
+        <p class="text-body-sm footer-description">{{ description() }}</p>
+
+        <a class="btn btn--bronze-outline btn--sm footer-cta" routerLink="/contact">
+          Request a Quote
+        </a>
+      </div>
+
+      @for (group of linkGroups(); track group.title) {
+        <nav class="footer-group" [attr.aria-label]="group.title + ' links'">
+          <h2 class="text-label footer-heading">{{ group.title }}</h2>
+          <ul class="footer-list">
+            @for (item of group.links; track item.label) {
+              <li>
+                <a class="footer-link" [routerLink]="item.path" [fragment]="item.fragment">
+                  {{ item.label }}
+                </a>
+              </li>
+            }
+          </ul>
+        </nav>
+      }
+
+      <div class="footer-group">
+        <h2 class="text-label footer-heading">Contact</h2>
+        <dl class="footer-contact-list">
+          <div class="footer-contact-row">
+            <dt class="text-caption">{{ contactInfo().emailLabel }}</dt>
+            <dd>
+              <a class="footer-link" [href]="'mailto:' + contactInfo().emailValue">
+                {{ contactInfo().emailValue }}
+              </a>
+            </dd>
+          </div>
+          <div class="footer-contact-row">
+            <dt class="text-caption">{{ contactInfo().phoneLabel }}</dt>
+            <dd class="footer-contact-text">{{ contactInfo().phoneValue }}</dd>
+          </div>
+          <div class="footer-contact-row">
+            <dt class="text-caption">{{ contactInfo().addressLabel }}</dt>
+            <dd class="footer-contact-text">{{ contactInfo().addressValue }}</dd>
+          </div>
+        </dl>
+      </div>
     </div>
 
-    <nav class="footer-nav" aria-label="Footer navigation">
-      @for (item of navItems; track item.path) {
-        <a class="footer-link" [routerLink]="item.path">{{ item.label }}</a>
-      }
-    </nav>
+    <div class="footer-bottom">
+      <p class="footer-copyright text-caption">
+        &copy; {{ currentYear }} EXAMINE. All rights reserved.
+      </p>
 
-    <div class="footer-meta">
-      <span>&copy; {{ currentYear }} EXAMINE V2</span>
+      <nav class="footer-legal" aria-label="Legal links">
+        @for (legal of legalLinks(); track legal.label) {
+          <a class="footer-legal-link text-caption" [routerLink]="legal.path" [fragment]="legal.fragment">
+            {{ legal.label }}
+          </a>
+        }
+      </nav>
     </div>
   </div>
 </footer>

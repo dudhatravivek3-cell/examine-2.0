@@ -10,3 +10,17 @@ export interface NavItem {
   exact?: boolean;
   children?: readonly NavSubItem[];
 }
+
+export interface FooterLinkGroup {
+  title: string;
+  links: readonly NavSubItem[];
+}
+
+export interface FooterContactInfo {
+  emailLabel: string;
+  emailValue: string;
+  phoneLabel: string;
+  phoneValue: string;
+  addressLabel: string;
+  addressValue: string;
+}
