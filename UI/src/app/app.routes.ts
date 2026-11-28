@@ -1,3 +1,62 @@
 import { Routes } from '@angular/router';
+import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  {
+    path: '',
+    component: MainLayoutComponent,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'EXAMINE V2 — Home',
+        loadComponent: () =>
+          import('./features/home/home.component').then((m) => m.HomeComponent),
+      },
+      {
+        path: 'products',
+        title: 'EXAMINE V2 — Products',
+        loadComponent: () =>
+          import('./features/products/products.component').then((m) => m.ProductsComponent),
+      },
+      {
+        path: 'services',
+        title: 'EXAMINE V2 — Services',
+        loadComponent: () =>
+          import('./features/services/services.component').then((m) => m.ServicesComponent),
+      },
+      {
+        path: 'about',
+        title: 'EXAMINE V2 — About',
+        loadComponent: () =>
+          import('./features/about/about.component').then((m) => m.AboutComponent),
+      },
+      {
+        path: 'global-network',
+        title: 'EXAMINE V2 — Global Network',
+        loadComponent: () =>
+          import('./features/global-network/global-network.component').then(
+            (m) => m.GlobalNetworkComponent,
+          ),
+      },
+      {
+        path: 'insights',
+        title: 'EXAMINE V2 — Insights',
+        loadComponent: () =>
+          import('./features/insights/insights.component').then((m) => m.InsightsComponent),
+      },
+      {
+        path: 'contact',
+        title: 'EXAMINE V2 — Contact',
+        loadComponent: () =>
+          import('./features/contact/contact.component').then((m) => m.ContactComponent),
+      },
+      {
+        path: '**',
+        title: 'EXAMINE V2 — Page Not Found',
+        loadComponent: () =>
+          import('./features/not-found/not-found.component').then((m) => m.NotFoundComponent),
+      },
+    ],
+  },
+];
