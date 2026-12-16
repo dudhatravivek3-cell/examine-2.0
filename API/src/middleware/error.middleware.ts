@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { MulterError } from 'multer';
 import { envConfig } from '../config/env.config.js';
 import { FieldError, sendError } from '../utils/api-response.js';
 import { AppError } from '../utils/app-error.js';
@@ -46,6 +47,26 @@ export function errorHandler(
       statusCode: 413,
       code: 'PAYLOAD_TOO_LARGE',
       message: 'Request payload exceeds the allowed size limit',
+    });
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      sendError(res, {
+        statusCode: 413,
+        code: 'FILE_TOO_LARGE',
+        message: 'Uploaded file exceeds the maximum allowed size limit',
+        details: [{ field: 'file', message: 'File exceeds maximum allowed size' }],
+      });
+      return;
+    }
+
+    sendError(res, {
+      statusCode: 400,
+      code: 'INVALID_UPLOAD',
+      message: err.message || 'Invalid file upload request',
+      details: [{ field: err.field || 'file', message: err.message }],
     });
     return;
   }
@@ -112,7 +133,6 @@ export function errorHandler(
     return;
   }
 
-  // Log unexpected server failures centrally without exposing stack traces to clients
   console.error(`[${envConfig.appName}] Unexpected error:`, err.message);
 
   sendError(res, {

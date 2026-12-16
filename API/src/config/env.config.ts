@@ -1,14 +1,23 @@
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const envPath = resolve(__dirname, '..', '..', '.env');
+const apiRootDir = resolve(__dirname, '..', '..');
+const envPath = resolve(apiRootDir, '.env');
 
 dotenv.config({ path: envPath });
 
 export type NodeEnv = 'development' | 'production' | 'test';
+
+export interface UploadConfig {
+  readonly storageDir: string;
+  readonly maxImageSizeBytes: number;
+  readonly maxDocumentSizeBytes: number;
+  readonly allowedImageMimeTypes: readonly string[];
+  readonly allowedDocumentMimeTypes: readonly string[];
+}
 
 export interface EnvConfig {
   readonly nodeEnv: NodeEnv;
@@ -20,6 +29,7 @@ export interface EnvConfig {
   readonly jwtSecret: string;
   readonly jwtExpiresIn: string;
   readonly bcryptSaltRounds: number;
+  readonly upload: UploadConfig;
 }
 
 function parseNodeEnv(value: string | undefined): NodeEnv {
@@ -42,14 +52,19 @@ function parseSaltRounds(value: string | undefined): number {
   return Math.min(14, Math.max(10, parsed));
 }
 
-function parseCorsOrigins(value: string | undefined): readonly string[] {
+function parseCsvList(value: string | undefined, fallback: readonly string[]): readonly string[] {
   if (!value || value.trim().length === 0) {
-    return ['http://localhost:4200'];
+    return fallback;
   }
   return value
     .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+function resolveStorageDir(rawDir: string | undefined): string {
+  const value = rawDir?.trim() || './storage/uploads';
+  return isAbsolute(value) ? resolve(value) : resolve(apiRootDir, value);
 }
 
 const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\/([^/\s]+)(\/[^\s?]*)?(\?[^\s]*)?$/i;
@@ -102,10 +117,27 @@ export const envConfig: EnvConfig = Object.freeze({
   nodeEnv: parseNodeEnv(process.env['NODE_ENV']),
   port: parsePositiveInt(process.env['PORT'], 3000),
   appName: process.env['APP_NAME']?.trim() || 'examine-v2-api',
-  corsOrigins: parseCorsOrigins(process.env['CORS_ORIGINS']),
+  corsOrigins: parseCsvList(process.env['CORS_ORIGINS'], ['http://localhost:4200']),
   shutdownTimeoutMs: parsePositiveInt(process.env['SHUTDOWN_TIMEOUT_MS'], 10000),
   mongoUri: process.env['MONGODB_URI']?.trim() ?? '',
   jwtSecret: process.env['JWT_SECRET']?.trim() ?? '',
   jwtExpiresIn: process.env['JWT_EXPIRES_IN']?.trim() || '1h',
   bcryptSaltRounds: parseSaltRounds(process.env['BCRYPT_SALT_ROUNDS']),
+  upload: Object.freeze({
+    storageDir: resolveStorageDir(process.env['UPLOAD_STORAGE_DIR']),
+    maxImageSizeBytes: parsePositiveInt(process.env['UPLOAD_MAX_IMAGE_SIZE_BYTES'], 5 * 1024 * 1024),
+    maxDocumentSizeBytes: parsePositiveInt(
+      process.env['UPLOAD_MAX_DOC_SIZE_BYTES'],
+      10 * 1024 * 1024,
+    ),
+    allowedImageMimeTypes: parseCsvList(process.env['UPLOAD_ALLOWED_IMAGE_TYPES'], [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ]),
+    allowedDocumentMimeTypes: parseCsvList(process.env['UPLOAD_ALLOWED_DOC_TYPES'], [
+      'application/pdf',
+      'text/plain',
+    ]),
+  }),
 });
