@@ -24,22 +24,49 @@ describe('EXAMINE V2 API Foundation', () => {
     });
   });
 
-  it('GET /api/health should return 200 and service status', async () => {
+  it('GET /api/health should return standard success envelope', async () => {
     const response = await fetch(`${baseUrl}/api/health`);
     assert.equal(response.status, 200);
 
-    const body = (await response.json()) as Record<string, unknown>;
-    assert.equal(body['status'], 'ok');
-    assert.equal(body['service'], 'examine-v2-api');
-    assert.equal(body['database'], 'disconnected');
-    assert.ok(typeof body['timestamp'] === 'string');
+    const body = (await response.json()) as {
+      success: boolean;
+      message: string;
+      data: Record<string, unknown>;
+    };
+    assert.equal(body.success, true);
+    assert.equal(body.message, 'Service is healthy');
+    assert.equal(body.data['status'], 'ok');
+    assert.equal(body.data['service'], 'examine-v2-api');
+    assert.equal(body.data['database'], 'disconnected');
+    assert.ok(typeof body.data['timestamp'] === 'string');
   });
 
-  it('unknown route should return 404 JSON error', async () => {
+  it('unknown route should return 404 standard error envelope', async () => {
     const response = await fetch(`${baseUrl}/api/non-existent`);
     assert.equal(response.status, 404);
 
-    const body = (await response.json()) as Record<string, unknown>;
-    assert.equal(body['status'], 'error');
+    const body = (await response.json()) as {
+      success: boolean;
+      error: { code: string; message: string };
+    };
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'NOT_FOUND');
+    assert.match(body.error.message, /Route not found/);
+  });
+
+  it('malformed JSON payload should return 400 INVALID_JSON error envelope', async () => {
+    const response = await fetch(`${baseUrl}/api/health`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"broken": ',
+    });
+    assert.equal(response.status, 400);
+
+    const body = (await response.json()) as {
+      success: boolean;
+      error: { code: string; message: string };
+    };
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'INVALID_JSON');
   });
 });

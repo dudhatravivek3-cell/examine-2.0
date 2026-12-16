@@ -1,16 +1,13 @@
 import { Request, Response } from 'express';
-import { getDatabaseStatus } from '../config/database.js';
-import { envConfig } from '../config/env.config.js';
+import { getHealthStatus } from '../services/health.service.js';
+import { sendSuccess } from '../utils/api-response.js';
 
 export function getHealth(_req: Request, res: Response): void {
-  const dbStatus = getDatabaseStatus();
+  const data = getHealthStatus();
 
-  res.status(200).json({
-    status: 'ok',
-    service: envConfig.appName,
-    environment: envConfig.nodeEnv,
-    database: dbStatus.state,
-    timestamp: new Date().toISOString(),
-    uptimeSeconds: Math.round(process.uptime()),
+  sendSuccess(res, {
+    statusCode: 200,
+    message: 'Service is healthy',
+    data,
   });
 }
