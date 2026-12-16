@@ -21,7 +21,11 @@ export class AppError extends Error {
     return new AppError(400, 'VALIDATION_ERROR', message, details);
   }
 
-  static forbidden(message: string, code = 'FORBIDDEN'): AppError {
+  static unauthorized(message = 'Authentication required', code = 'UNAUTHORIZED'): AppError {
+    return new AppError(401, code, message);
+  }
+
+  static forbidden(message = 'Access denied', code = 'FORBIDDEN'): AppError {
     return new AppError(403, code, message);
   }
 

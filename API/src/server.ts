@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
-import { envConfig } from './config/env.config.js';
+import { envConfig, validateAuthConfig } from './config/env.config.js';
 
 let server: http.Server | null = null;
 let isShuttingDown = false;
@@ -50,6 +50,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
 
 async function startServer(): Promise<void> {
   try {
+    validateAuthConfig();
     await connectDatabase();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

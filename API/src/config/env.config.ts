@@ -17,6 +17,9 @@ export interface EnvConfig {
   readonly corsOrigins: readonly string[];
   readonly shutdownTimeoutMs: number;
   readonly mongoUri: string;
+  readonly jwtSecret: string;
+  readonly jwtExpiresIn: string;
+  readonly bcryptSaltRounds: number;
 }
 
 function parseNodeEnv(value: string | undefined): NodeEnv {
@@ -31,6 +34,14 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function parseSaltRounds(value: string | undefined): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  if (!Number.isFinite(parsed)) {
+    return 12;
+  }
+  return Math.min(14, Math.max(10, parsed));
+}
+
 function parseCorsOrigins(value: string | undefined): readonly string[] {
   if (!value || value.trim().length === 0) {
     return ['http://localhost:4200'];
@@ -42,6 +53,7 @@ function parseCorsOrigins(value: string | undefined): readonly string[] {
 }
 
 const MONGO_URI_PATTERN = /^mongodb(\+srv)?:\/\/([^/\s]+)(\/[^\s?]*)?(\?[^\s]*)?$/i;
+const JWT_EXPIRY_PATTERN = /^(\d+)([smhd])?$/i;
 
 export function validateMongoUri(value: string | undefined): string {
   const trimmed = value?.trim() ?? '';
@@ -56,6 +68,32 @@ export function validateMongoUri(value: string | undefined): string {
   return trimmed;
 }
 
+export function validateJwtSecret(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  if (!trimmed) {
+    throw new Error('Invalid JWT_SECRET: value is required and cannot be empty.');
+  }
+  if (trimmed.length < 32) {
+    throw new Error('Invalid JWT_SECRET: must be at least 32 characters long.');
+  }
+  return trimmed;
+}
+
+export function validateJwtExpiresIn(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  if (!trimmed || !JWT_EXPIRY_PATTERN.test(trimmed)) {
+    throw new Error(
+      'Invalid JWT_EXPIRES_IN: must be a positive duration like "15m", "1h", "7d", or seconds.',
+    );
+  }
+  return trimmed;
+}
+
+export function validateAuthConfig(): void {
+  validateJwtSecret(process.env['JWT_SECRET'] ?? envConfig.jwtSecret);
+  validateJwtExpiresIn(process.env['JWT_EXPIRES_IN'] ?? envConfig.jwtExpiresIn);
+}
+
 export function maskMongoUri(uri: string): string {
   return uri.replace(/\/\/([^:/@\s]+):([^/@\s]+)@/, '//$1:***@');
 }
@@ -67,4 +105,7 @@ export const envConfig: EnvConfig = Object.freeze({
   corsOrigins: parseCorsOrigins(process.env['CORS_ORIGINS']),
   shutdownTimeoutMs: parsePositiveInt(process.env['SHUTDOWN_TIMEOUT_MS'], 10000),
   mongoUri: process.env['MONGODB_URI']?.trim() ?? '',
+  jwtSecret: process.env['JWT_SECRET']?.trim() ?? '',
+  jwtExpiresIn: process.env['JWT_EXPIRES_IN']?.trim() || '1h',
+  bcryptSaltRounds: parseSaltRounds(process.env['BCRYPT_SALT_ROUNDS']),
 });
