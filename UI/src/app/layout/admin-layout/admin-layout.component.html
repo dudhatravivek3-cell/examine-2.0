@@ -1,0 +1,81 @@
+<div class="admin-shell">
+  @if (sidebarOpen()) {
+    <div class="sidebar-backdrop" (click)="closeSidebar()" aria-hidden="true"></div>
+  }
+
+  <aside
+    id="admin-sidebar"
+    class="admin-sidebar"
+    [class.is-open]="sidebarOpen()"
+    aria-label="Admin navigation"
+  >
+    <div class="sidebar-header">
+      <a class="sidebar-brand" routerLink="/admin/dashboard" (click)="closeSidebar()">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 2L21 7V17L12 22L3 17V7L12 2Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path d="M7 12H17M12 7V17" stroke="var(--color-bronze)" stroke-width="1.5" />
+        </svg>
+        <span>EXAMINE</span>
+      </a>
+      <span class="sidebar-role-tag text-caption">Admin</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a
+        class="sidebar-link"
+        routerLink="/admin/dashboard"
+        routerLinkActive="is-active"
+        (click)="closeSidebar()"
+      >
+        Dashboard
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <a class="sidebar-public-link text-body-sm" routerLink="/" (click)="closeSidebar()">
+        &larr; Public Website
+      </a>
+    </div>
+  </aside>
+
+  <div class="admin-workspace">
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="sidebar-toggle"
+          [attr.aria-expanded]="sidebarOpen()"
+          aria-controls="admin-sidebar"
+          aria-label="Toggle admin sidebar"
+          (click)="toggleSidebar()"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+        <span class="text-label text-muted">Operations Console</span>
+      </div>
+
+      <div class="topbar-right">
+        @if (currentAdmin(); as admin) {
+          <div class="admin-identity">
+            <span class="text-body-sm admin-name">{{ admin.name }}</span>
+            <app-badge variant="bronze">{{ admin.role }}</app-badge>
+          </div>
+        }
+        <app-button variant="bronze-outline" size="sm" (clicked)="onLogout()">
+          Logout
+        </app-button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <router-outlet />
+    </main>
+  </div>
+</div>

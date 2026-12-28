@@ -117,7 +117,12 @@ export const envConfig: EnvConfig = Object.freeze({
   nodeEnv: parseNodeEnv(process.env['NODE_ENV']),
   port: parsePositiveInt(process.env['PORT'], 3000),
   appName: process.env['APP_NAME']?.trim() || 'examine-v2-api',
-  corsOrigins: parseCsvList(process.env['CORS_ORIGINS'], ['http://localhost:4200']),
+  corsOrigins: parseCsvList(process.env['CORS_ORIGINS'], [
+    'http://localhost:4200',
+    'http://localhost:4201',
+    'http://127.0.0.1:4200',
+    'http://127.0.0.1:4201',
+  ]),
   shutdownTimeoutMs: parsePositiveInt(process.env['SHUTDOWN_TIMEOUT_MS'], 10000),
   mongoUri: process.env['MONGODB_URI']?.trim() ?? '',
   jwtSecret: process.env['JWT_SECRET']?.trim() ?? '',

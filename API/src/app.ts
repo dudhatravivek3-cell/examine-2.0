@@ -18,6 +18,7 @@ function buildCorsOptions(): CorsOptions {
       callback(new Error(`Origin ${origin} is not allowed by CORS`));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: !allowAll,
   };
 }

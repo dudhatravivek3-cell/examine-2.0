@@ -69,4 +69,17 @@ describe('EXAMINE V2 API Foundation', () => {
     assert.equal(body.success, false);
     assert.equal(body.error.code, 'INVALID_JSON');
   });
+
+  it('should allow CORS preflight from configured localhost:4201 origin', async () => {
+    const response = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:4201',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,authorization',
+      },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:4201');
+  });
 });

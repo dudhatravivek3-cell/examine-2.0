@@ -1,7 +1,40 @@
 import { Routes } from '@angular/router';
+import { adminAuthGuard, adminGuestGuard } from './core/guards/admin-auth.guard';
+import { AdminLayoutComponent } from './layout/admin-layout/admin-layout.component';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 
 export const routes: Routes = [
+  {
+    path: 'admin/login',
+    title: 'EXAMINE V2 — Admin Sign In',
+    canActivate: [adminGuestGuard],
+    loadComponent: () =>
+      import('./features/admin/login/admin-login.component').then((m) => m.AdminLoginComponent),
+  },
+  {
+    path: 'admin',
+    component: AdminLayoutComponent,
+    canActivate: [adminAuthGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'dashboard',
+      },
+      {
+        path: 'dashboard',
+        title: 'EXAMINE V2 — Admin Dashboard',
+        loadComponent: () =>
+          import('./features/admin/dashboard/admin-dashboard.component').then(
+            (m) => m.AdminDashboardComponent,
+          ),
+      },
+      {
+        path: '**',
+        redirectTo: 'dashboard',
+      },
+    ],
+  },
   {
     path: '',
     component: MainLayoutComponent,

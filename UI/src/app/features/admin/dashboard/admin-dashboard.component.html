@@ -1,0 +1,70 @@
+<div class="dashboard-stack">
+  <app-card variant="elevated">
+    <div class="dashboard-header">
+      <div>
+        <span class="text-label text-accent">Admin Dashboard</span>
+        <h1 class="text-h2 dashboard-title">
+          Welcome, {{ currentAdmin()?.name ?? 'Administrator' }}
+        </h1>
+        <p class="text-body-sm text-secondary dashboard-subtitle">
+          Internal management workspace foundation. Operational modules will be added in upcoming
+          tasks.
+        </p>
+      </div>
+
+      <div class="dashboard-actions">
+        <app-button
+          variant="secondary"
+          size="sm"
+          [loading]="verifying()"
+          (clicked)="verifySession()"
+        >
+          Verify Session
+        </app-button>
+      </div>
+    </div>
+
+    @if (verificationMessage()) {
+      <p class="text-body-sm verification-note" role="status">{{ verificationMessage() }}</p>
+    }
+  </app-card>
+
+  <div class="grid grid--3">
+    <app-card>
+      <div class="placeholder-head">
+        <span class="text-label text-muted">Account</span>
+        <app-badge variant="navy">{{ currentAdmin()?.role ?? 'admin' }}</app-badge>
+      </div>
+      <h2 class="text-h4">Signed-In Identity</h2>
+      <p class="text-body-sm text-secondary">{{ currentAdmin()?.email }}</p>
+    </app-card>
+
+    <app-card>
+      <div class="placeholder-head">
+        <span class="text-label text-muted">Catalog &amp; Inventory</span>
+        <app-badge variant="neutral">Pending</app-badge>
+      </div>
+      <h2 class="text-h4">Product Management</h2>
+      <p class="text-body-sm text-secondary">
+        Placeholder section reserved for upcoming product and inventory modules.
+      </p>
+    </app-card>
+
+    <app-card>
+      <div class="placeholder-head">
+        <span class="text-label text-muted">Trade Inquiries</span>
+        <app-badge variant="neutral">Pending</app-badge>
+      </div>
+      <h2 class="text-h4">Inquiry Queue</h2>
+      <p class="text-body-sm text-secondary">
+        Placeholder section reserved for upcoming customer and quote inquiry workflows.
+      </p>
+    </app-card>
+  </div>
+
+  <app-empty-state
+    eyebrow="Task 17 Foundation"
+    title="Admin workspace is ready"
+    description="Authentication, protected routing, and sidebar navigation are active. Additional admin screens will be integrated next."
+  />
+</div>
