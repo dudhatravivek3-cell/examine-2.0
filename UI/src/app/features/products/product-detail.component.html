@@ -1,0 +1,202 @@
+<section class="section--dark detail-hero">
+  <div class="container">
+    <a class="back-link text-body-sm" routerLink="/products">&larr; Back to Product Catalogue</a>
+    @if (product(); as prod) {
+      <div class="hero-row">
+        <div>
+          <span class="text-label text-accent">{{ prod.categoryName }}</span>
+          <h1 class="text-h1 detail-title">{{ prod.name }}</h1>
+          <p class="text-body-lg detail-subtitle">{{ prod.shortDescription }}</p>
+        </div>
+        <div class="hero-actions">
+          <app-badge [variant]="availabilityBadge(prod.availabilityStatus)">
+            {{ availabilityLabel(prod.availabilityStatus) }}
+          </app-badge>
+          <app-button variant="bronze-outline" (clicked)="scrollToInquiry()">
+            Request a Quote
+          </app-button>
+        </div>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="section section--light">
+  <div class="container detail-stack">
+    @if (loading()) {
+      <app-card><app-loading label="Loading product details..." /></app-card>
+    } @else if (loadError(); as error) {
+      <app-empty-state
+        eyebrow="Product Unavailable"
+        title="Product could not be found"
+        [description]="error"
+      >
+        <a class="btn btn--secondary btn--sm" routerLink="/products">Return to Catalogue</a>
+      </app-empty-state>
+    } @else if (product(); as prod) {
+      <div class="detail-grid">
+        <div class="detail-stack">
+          <app-card>
+            <div class="media-frame media-frame--16x9">
+              @if (activeImage(); as img) {
+                <img [src]="img.url" [alt]="img.alt" (error)="markImageFailed(img.fileId)" />
+              } @else {
+                <div class="media-placeholder"><span class="text-label">EXAMINE</span></div>
+              }
+            </div>
+            @if (prod.images.length > 1) {
+              <div class="thumb-row">
+                @for (img of prod.images; track img.fileId) {
+                  <button
+                    type="button"
+                    class="thumb-btn"
+                    [class.is-active]="selectedImageIndex() === $index"
+                    (click)="selectImage($index)"
+                  >
+                    <img [src]="imageUrl(prod.slug, img.fileId)" [alt]="img.title || prod.name" />
+                  </button>
+                }
+              </div>
+            }
+          </app-card>
+
+          <app-card>
+            <span class="text-label text-accent">Overview</span>
+            <h2 class="text-h3 mt-1">Product Description</h2>
+            <p class="text-body text-secondary m-0">{{ prod.detailedDescription }}</p>
+          </app-card>
+
+          @if (prod.specifications.length > 0) {
+            <app-card>
+              <span class="text-label text-accent">Technical Profile</span>
+              <h2 class="text-h3 mt-1">Specifications</h2>
+              <table class="spec-table">
+                <tbody>
+                  @for (spec of prod.specifications; track spec.key || spec.label) {
+                    <tr>
+                      <th scope="row">{{ spec.label }}</th>
+                      <td>
+                        @if (spec.value !== undefined && spec.value !== null && spec.value !== '') {
+                          {{ spec.value }}{{ spec.unit ? ' ' + spec.unit : '' }}
+                        } @else if (spec.unit) {
+                          Unit: {{ spec.unit }}
+                        } @else {
+                          Configurable ({{ spec.fieldType }})
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </app-card>
+          }
+
+          @if (prod.documents.length > 0) {
+            <app-card>
+              <span class="text-label text-accent">Documentation</span>
+              <h2 class="text-h3 mt-1">Product Documents</h2>
+              <div class="doc-list">
+                @for (doc of prod.documents; track doc.fileId) {
+                  <div class="doc-link">
+                    <span>
+                      {{ doc.title || 'Product Document' }}
+                      <span class="text-caption text-muted">({{ formatDocSize(doc.sizeBytes) }})</span>
+                    </span>
+                    <button type="button" class="btn btn--text btn--sm" (click)="scrollToInquiry()">
+                      Request via Inquiry &rarr;
+                    </button>
+                  </div>
+                }
+              </div>
+            </app-card>
+          }
+        </div>
+
+        <aside id="product-inquiry-section">
+          <app-card variant="elevated">
+            <span class="text-label text-accent">Trade Inquiry</span>
+            <h2 class="text-h3 mt-1">Request a Quote</h2>
+            <p class="text-body-sm text-secondary">
+              Inquiry for <strong>{{ prod.name }}</strong>
+            </p>
+
+            @if (inquiryReceipt(); as receipt) {
+              <div class="inquiry-success" role="status">
+                <h3 class="text-h4 m-0">Inquiry Submitted</h3>
+                <p class="text-body-sm m-0">
+                  Reference: <strong>{{ receipt.referenceCode }}</strong>
+                </p>
+                <p class="text-body-sm text-secondary m-0">
+                  Our trade team has received your inquiry for {{ receipt.productName }} and will
+                  respond using your provided contact details.
+                </p>
+                <app-button variant="secondary" size="sm" (clicked)="sendAnotherInquiry()">
+                  Send Another Inquiry
+                </app-button>
+              </div>
+            } @else {
+              @if (inquiryError(); as err) {
+                <div class="inquiry-error" role="alert">{{ err }}</div>
+              }
+
+              <form class="inquiry-form" [formGroup]="inquiryForm" (ngSubmit)="onSubmitInquiry()" novalidate>
+                <input
+                  type="text"
+                  class="hp-field"
+                  formControlName="website"
+                  tabindex="-1"
+                  autocomplete="off"
+                  aria-hidden="true"
+                />
+
+                <app-form-field label="Full Name" forId="inq-name" [required]="true" [errorText]="getError('name')">
+                  <input id="inq-name" type="text" class="form-control" formControlName="name" />
+                </app-form-field>
+
+                <app-form-field label="Company (Optional)" forId="inq-company">
+                  <input id="inq-company" type="text" class="form-control" formControlName="company" />
+                </app-form-field>
+
+                <app-form-field label="Email" forId="inq-email" [required]="true" [errorText]="getError('email')">
+                  <input id="inq-email" type="email" class="form-control" formControlName="email" />
+                </app-form-field>
+
+                <app-form-field label="Phone / WhatsApp" forId="inq-phone" [required]="true" [errorText]="getError('phone')">
+                  <input id="inq-phone" type="tel" class="form-control" formControlName="phone" />
+                </app-form-field>
+
+                <app-form-field label="Country" forId="inq-country" [required]="true" [errorText]="getError('country')">
+                  <input id="inq-country" type="text" class="form-control" formControlName="country" />
+                </app-form-field>
+
+                <div class="qty-row">
+                  <app-form-field label="Quantity" forId="inq-qty" [required]="true" [errorText]="getError('quantity')">
+                    <input id="inq-qty" type="number" min="0.01" step="0.01" class="form-control" formControlName="quantity" />
+                  </app-form-field>
+                  <app-form-field label="Unit" forId="inq-unit" [required]="true" [errorText]="getError('unit')">
+                    <select id="inq-unit" class="form-control" formControlName="unit">
+                      <option value="MT">MT</option>
+                      <option value="kg">kg</option>
+                      <option value="PCS">PCS</option>
+                      <option value="Carats">Carats</option>
+                      <option value="Containers">Containers</option>
+                      <option value="Bags">Bags</option>
+                    </select>
+                  </app-form-field>
+                </div>
+
+                <app-form-field label="Message / Requirements" forId="inq-message">
+                  <textarea id="inq-message" class="form-control" rows="3" formControlName="message"></textarea>
+                </app-form-field>
+
+                <app-button type="submit" variant="primary" [loading]="submitting()">
+                  Submit Inquiry
+                </app-button>
+              </form>
+            }
+          </app-card>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

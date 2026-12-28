@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminRoutes } from './admin.routes.js';
 import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
+import { publicInquiryRoutes } from './public-inquiry.routes.js';
 import { publicProductRoutes } from './public-product.routes.js';
 import { uploadRoutes } from './upload.routes.js';
 
@@ -12,5 +13,6 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/uploads', uploadRoutes);
 apiRouter.use('/products', publicProductRoutes);
+apiRouter.use('/inquiries', publicInquiryRoutes);
 
 export { apiRouter };

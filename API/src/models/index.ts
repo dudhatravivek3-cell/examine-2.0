@@ -23,3 +23,9 @@ export type {
   InventoryBatchAttributes,
   InventoryBatchDocument,
 } from './inventory-batch.model.js';
+export { INQUIRY_STATUSES, ProductInquiry } from './product-inquiry.model.js';
+export type {
+  InquiryStatus,
+  ProductInquiryAttributes,
+  ProductInquiryDocument,
+} from './product-inquiry.model.js';

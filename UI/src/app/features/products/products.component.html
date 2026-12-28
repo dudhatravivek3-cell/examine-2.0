@@ -1,0 +1,139 @@
+<section class="section--dark catalogue-hero">
+  <div class="container">
+    <span class="text-label text-accent">Global Trade Portfolio</span>
+    <h1 class="text-h1 catalogue-title">Product Catalogue</h1>
+    <p class="text-body-lg catalogue-subtitle">
+      Explore our published commodities and industrial products with real-time availability status.
+    </p>
+  </div>
+</section>
+
+<section class="section section--light">
+  <div class="container catalogue-stack">
+    <app-card>
+      <div class="catalogue-toolbar">
+        <input
+          id="public-product-search"
+          type="search"
+          class="form-control catalogue-search"
+          aria-label="Search products"
+          placeholder="Search products by name or description..."
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+
+        <div class="category-pills" role="group" aria-label="Filter products by category">
+          <button
+            type="button"
+            class="cat-pill"
+            [class.is-active]="categoryFilter() === 'all'"
+            (click)="selectCategory('all')"
+          >
+            All Categories
+          </button>
+          @for (cat of categories(); track cat.id) {
+            <button
+              type="button"
+              class="cat-pill"
+              [class.is-active]="categoryFilter() === cat.id"
+              (click)="selectCategory(cat.id)"
+            >
+              {{ cat.name }}
+            </button>
+          }
+        </div>
+      </div>
+    </app-card>
+
+    @if (loading()) {
+      <app-card><app-loading label="Loading products..." /></app-card>
+    } @else if (loadError(); as error) {
+      <app-empty-state
+        eyebrow="Unable to Load"
+        title="Product catalogue is temporarily unavailable"
+        [description]="error"
+      >
+        <app-button variant="secondary" size="sm" (clicked)="retryLoad()">Retry</app-button>
+      </app-empty-state>
+    } @else if (products().length === 0) {
+      <app-empty-state
+        eyebrow="No Products Found"
+        [title]="hasActiveFilters() ? 'No matching products' : 'No published products yet'"
+        [description]="
+          hasActiveFilters()
+            ? 'Try adjusting your search or selecting a different category.'
+            : 'Published products will appear here once added to the catalogue.'
+        "
+      >
+        @if (hasActiveFilters()) {
+          <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
+            Clear Filters
+          </app-button>
+        }
+      </app-empty-state>
+    } @else {
+      <div class="grid grid--3">
+        @for (product of products(); track product.id) {
+          <a class="product-card-link" [routerLink]="['/products', product.slug]">
+            <app-card [interactive]="true">
+              <div class="product-card-inner">
+                <div class="media-frame media-frame--16x9 product-media">
+                  @if (getPrimaryImageUrl(product); as imgUrl) {
+                    <img
+                      [src]="imgUrl"
+                      [alt]="product.name"
+                      loading="lazy"
+                      (error)="markImageFailed(product.id)"
+                    />
+                  } @else {
+                    <div class="media-placeholder">
+                      <span class="text-label">EXAMINE</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="card-meta">
+                  <span class="text-caption text-muted">{{ product.categoryName }}</span>
+                  <app-badge [variant]="availabilityBadge(product.availabilityStatus)">
+                    {{ availabilityLabel(product.availabilityStatus) }}
+                  </app-badge>
+                </div>
+
+                <h2 class="text-h4 product-card-title">{{ product.name }}</h2>
+                <p class="text-body-sm text-secondary product-card-desc">
+                  {{ product.shortDescription }}
+                </p>
+
+                <span class="card-cta text-button">View Details &rarr;</span>
+              </div>
+            </app-card>
+          </a>
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="catalogue-pagination" aria-label="Catalogue pagination">
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasPrevPage()"
+            (clicked)="goToPage(currentPage() - 1)"
+          >
+            Previous
+          </app-button>
+          <span class="text-body-sm text-secondary">
+            Page {{ currentPage() }} of {{ totalPages() }}
+          </span>
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasNextPage()"
+            (clicked)="goToPage(currentPage() + 1)"
+          >
+            Next
+          </app-button>
+        </nav>
+      }
+    }
+  </div>
+</section>

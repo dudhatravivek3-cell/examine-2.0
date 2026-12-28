@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import {
   getPublicProductDetails,
+  getPublicProductMedia,
+  listPublicCategories,
   listPublicProducts,
 } from '../controllers/public-product.controller.js';
 import { validateRequest } from '../middleware/validate.middleware.js';
 
 const publicProductRoutes = Router();
+
+publicProductRoutes.get('/categories', listPublicCategories);
 
 publicProductRoutes.get(
   '/',
@@ -20,6 +24,7 @@ publicProductRoutes.get(
   listPublicProducts,
 );
 
+publicProductRoutes.get('/:slugOrId/media/:category/:fileId', getPublicProductMedia);
 publicProductRoutes.get('/:slugOrId', getPublicProductDetails);
 
 export { publicProductRoutes };

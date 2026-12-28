@@ -1,0 +1,164 @@
+<div class="col-stack">
+  <app-card variant="elevated">
+    <span class="text-label text-accent">Trade Leads</span>
+    <h1 class="text-h2 mt-1">Product Inquiries</h1>
+    <p class="text-body-sm text-secondary m-0">
+      Review incoming customer quotation requests submitted from the public product catalogue.
+    </p>
+  </app-card>
+
+  @if (confirmationMessage(); as message) {
+    <div class="status-banner status-banner--success" role="status">
+      <span class="text-body-sm">{{ message }}</span>
+      <button type="button" class="banner-dismiss" (click)="dismissConfirmation()">Dismiss</button>
+    </div>
+  }
+
+  @if (actionError(); as err) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">{{ err }}</span>
+    </div>
+  }
+
+  <app-card>
+    <div class="row-resp">
+      <input
+        id="inquiry-search"
+        type="search"
+        class="form-control search-input"
+        aria-label="Search inquiries"
+        placeholder="Search by reference, customer, email, or product..."
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+      <div class="flex-wrap" role="group" aria-label="Filter inquiries by status">
+        @for (st of ['all', 'new', 'reviewed', 'closed']; track st) {
+          <button
+            type="button"
+            class="filter-pill"
+            [class.is-selected]="statusFilter() === st"
+            (click)="setStatusFilter($any(st))"
+          >
+            {{ st }}
+          </button>
+        }
+      </div>
+    </div>
+  </app-card>
+
+  @if (loading()) {
+    <app-card><app-loading label="Loading inquiries..." /></app-card>
+  } @else if (loadError(); as error) {
+    <app-empty-state eyebrow="Load Error" title="Unable to load inquiries" [description]="error">
+      <app-button variant="secondary" size="sm" (clicked)="loadInquiries()">Retry</app-button>
+    </app-empty-state>
+  } @else if (inquiries().length === 0) {
+    <app-empty-state
+      eyebrow="No Inquiries"
+      [title]="hasActiveFilters() ? 'No matching inquiries' : 'No inquiries submitted yet'"
+      [description]="hasActiveFilters() ? 'Adjust search or status filter.' : 'Customer inquiries will appear here.'"
+    >
+      @if (hasActiveFilters()) {
+        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">Reset Filters</app-button>
+      }
+    </app-empty-state>
+  } @else {
+    <app-card>
+      <table class="inq-table">
+        <thead>
+          <tr>
+            <th scope="col">Reference</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Product</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Status</th>
+            <th scope="col">Date</th>
+            <th scope="col" class="col-actions">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of inquiries(); track item.id) {
+            <tr class="inq-row">
+              <td data-label="Reference"><strong>{{ item.referenceCode }}</strong></td>
+              <td data-label="Customer">
+                <div>{{ item.name }}</div>
+                <span class="text-caption text-muted">{{ item.email }}</span>
+              </td>
+              <td data-label="Product">{{ item.productName }}</td>
+              <td data-label="Quantity">{{ item.quantity }} {{ item.unit }}</td>
+              <td data-label="Status">
+                <app-badge [variant]="statusBadge(item.status)">{{ statusLabel(item.status) }}</app-badge>
+              </td>
+              <td data-label="Date"><span class="text-caption text-muted">{{ item.createdAt }}</span></td>
+              <td class="col-actions" data-label="Action">
+                <app-button variant="secondary" size="sm" (clicked)="openDetail(item)">View</app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (totalPages() > 1) {
+        <div class="pagination-bar">
+          <span class="text-body-sm text-muted">Total: {{ totalCount() }}</span>
+          <div class="flex-wrap">
+            <app-button variant="secondary" size="sm" [disabled]="!hasPrevPage()" (clicked)="goToPage(currentPage() - 1)">
+              Previous
+            </app-button>
+            <span class="text-body-sm">Page {{ currentPage() }} of {{ totalPages() }}</span>
+            <app-button variant="secondary" size="sm" [disabled]="!hasNextPage()" (clicked)="goToPage(currentPage() + 1)">
+              Next
+            </app-button>
+          </div>
+        </div>
+      }
+    </app-card>
+  }
+</div>
+
+@if (selectedInquiry(); as inq) {
+  <div class="modal-backdrop" (click)="closeDetail()">
+    <div class="modal-panel col-stack" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="text-label text-accent">{{ inq.referenceCode }}</span>
+          <h2 class="text-h3 mt-1">{{ inq.productName }}</h2>
+        </div>
+        <button type="button" class="modal-close" aria-label="Close inquiry details" (click)="closeDetail()">
+          &times;
+        </button>
+      </div>
+
+      @if (loadingDetail()) {
+        <app-loading [inline]="true" size="sm" label="Refreshing details..." />
+      }
+
+      <div class="detail-grid">
+        <div><span class="text-caption text-muted">Customer</span><div>{{ inq.name }}</div></div>
+        <div><span class="text-caption text-muted">Company</span><div>{{ inq.company || '—' }}</div></div>
+        <div><span class="text-caption text-muted">Email</span><div>{{ inq.email }}</div></div>
+        <div><span class="text-caption text-muted">Phone / WhatsApp</span><div>{{ inq.phone }}</div></div>
+        <div><span class="text-caption text-muted">Country</span><div>{{ inq.country }}</div></div>
+        <div><span class="text-caption text-muted">Requested Quantity</span><div>{{ inq.quantity }} {{ inq.unit }}</div></div>
+      </div>
+
+      <div>
+        <span class="text-caption text-muted">Message</span>
+        <p class="text-body-sm m-0">{{ inq.message || 'No additional message provided.' }}</p>
+      </div>
+
+      <div class="flex-wrap modal-actions">
+        <app-badge [variant]="statusBadge(inq.status)">{{ statusLabel(inq.status) }}</app-badge>
+        <app-button variant="secondary" size="sm" [loading]="updatingStatus()" (clicked)="updateStatus('new')">
+          Mark New
+        </app-button>
+        <app-button variant="primary" size="sm" [loading]="updatingStatus()" (clicked)="updateStatus('reviewed')">
+          Mark Reviewed
+        </app-button>
+        <app-button variant="bronze-outline" size="sm" [loading]="updatingStatus()" (clicked)="updateStatus('closed')">
+          Close Inquiry
+        </app-button>
+      </div>
+    </div>
+  </div>
+}

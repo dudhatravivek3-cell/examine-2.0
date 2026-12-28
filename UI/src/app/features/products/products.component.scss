@@ -1,0 +1,75 @@
+@use '../../../styles/breakpoints' as bp;
+
+.catalogue-hero {
+  padding-top: calc(var(--header-height) + var(--space-12));
+  padding-bottom: var(--space-12);
+}
+
+.catalogue-title { margin-top: var(--space-2); margin-bottom: var(--space-3); }
+.catalogue-subtitle { color: var(--color-text-inverse-secondary); max-width: 42rem; margin: 0; }
+.catalogue-stack { display: flex; flex-direction: column; gap: var(--space-6); }
+
+.catalogue-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  @include bp.respond-up(bp.$bp-lg) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.catalogue-search { max-width: 24rem; }
+.category-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.cat-pill {
+  padding: var(--space-2) var(--space-3);
+  font: 600 0.8125rem var(--font-sans);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+
+  &.is-active {
+    background: var(--color-ocean-navy);
+    border-color: var(--color-ocean-navy);
+    color: var(--color-white);
+  }
+}
+
+.product-card-link { display: block; height: 100%; }
+.product-card-inner { display: flex; flex-direction: column; gap: var(--space-3); height: 100%; }
+.product-media { margin-bottom: var(--space-1); }
+
+.media-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.5);
+  background: linear-gradient(145deg, var(--color-midnight), var(--color-ocean-navy));
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.product-card-title,
+.product-card-desc { margin: 0; }
+.product-card-desc { flex: 1; }
+.card-cta { color: var(--color-bronze); }
+
+.catalogue-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}

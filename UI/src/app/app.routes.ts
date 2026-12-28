@@ -54,6 +54,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'inquiries',
+        title: 'EXAMINE V2 — Product Inquiries',
+        loadComponent: () =>
+          import('./features/admin/inquiries/admin-inquiries.component').then(
+            (m) => m.AdminInquiriesComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },
@@ -75,6 +83,14 @@ export const routes: Routes = [
         title: 'EXAMINE V2 — Products',
         loadComponent: () =>
           import('./features/products/products.component').then((m) => m.ProductsComponent),
+      },
+      {
+        path: 'products/:slug',
+        title: 'EXAMINE V2 — Product Details',
+        loadComponent: () =>
+          import('./features/products/product-detail.component').then(
+            (m) => m.ProductDetailComponent,
+          ),
       },
       {
         path: 'services',

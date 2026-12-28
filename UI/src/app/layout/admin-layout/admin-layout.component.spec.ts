@@ -35,7 +35,13 @@ describe('AdminLayoutComponent', () => {
     const navLinks = Array.from(el.querySelectorAll('.sidebar-link')).map((link) =>
       link.textContent?.trim(),
     );
-    expect(navLinks).toEqual(['Dashboard', 'Product Categories', 'Products', 'Inventory']);
+    expect(navLinks).toEqual([
+      'Dashboard',
+      'Product Categories',
+      'Products',
+      'Inventory',
+      'Inquiries',
+    ]);
     expect(el.querySelector('.admin-name')?.textContent?.trim()).toBe('Root Admin');
     expect(el.querySelector('.topbar-right app-badge')?.textContent?.trim()).toBe('super_admin');
     expect(authService.isAuthenticated()).toBe(true);

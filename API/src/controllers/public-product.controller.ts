@@ -1,11 +1,13 @@
 import { Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { Product } from '../models/product.model.js';
+import { ProductCategory } from '../models/product-category.model.js';
+import { Product, ProductMediaAttributes } from '../models/product.model.js';
 import {
   calculateAvailabilityStatus,
   getActiveAvailabilityMap,
   PublicAvailabilityStatus,
 } from '../services/availability.service.js';
+import { readStoredFile, UploadCategory } from '../services/storage.service.js';
 import { sendSuccess } from '../utils/api-response.js';
 import { AppError } from '../utils/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
@@ -19,8 +21,8 @@ export interface PublicProductDto {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly specifications: readonly unknown[];
-  readonly images: readonly unknown[];
-  readonly documents: readonly unknown[];
+  readonly images: readonly ProductMediaAttributes[];
+  readonly documents: readonly ProductMediaAttributes[];
   readonly availabilityStatus: PublicAvailabilityStatus;
   readonly updatedAt: Date;
 }
@@ -39,8 +41,8 @@ function mapPublicProduct(
     detailedDescription: string;
     availableOnRequest?: boolean;
     specifications?: readonly unknown[];
-    images?: readonly unknown[];
-    documents?: readonly unknown[];
+    images?: readonly ProductMediaAttributes[];
+    documents?: readonly ProductMediaAttributes[];
     updatedAt?: Date;
   },
   hasAvailableActiveBatch: boolean,
@@ -69,6 +71,29 @@ function mapPublicProduct(
   };
 }
 
+export const listPublicCategories = asyncHandler(
+  async (_req: Request, res: Response): Promise<void> => {
+    const docs = await ProductCategory.find({ isActive: true })
+      .select('_id name slug description')
+      .sort({ name: 1 })
+      .lean()
+      .exec();
+
+    const categories = docs.map((doc) => ({
+      id: String(doc._id),
+      name: doc.name,
+      slug: doc.slug,
+      description: doc.description,
+    }));
+
+    sendSuccess(res, {
+      statusCode: 200,
+      message: 'Public categories retrieved successfully',
+      data: { categories },
+    });
+  },
+);
+
 export const listPublicProducts = asyncHandler(
   async (_req: Request, res: Response): Promise<void> => {
     const query = (res.locals['validated']?.['query'] ?? {}) as {
@@ -79,7 +104,7 @@ export const listPublicProducts = asyncHandler(
     };
 
     const page = query.page ?? 1;
-    const limit = query.limit ?? 10;
+    const limit = query.limit ?? 12;
     const search = query.search?.trim() ?? '';
 
     const filter: Record<string, unknown> = { status: 'published' };
@@ -149,5 +174,38 @@ export const getPublicProductDetails = asyncHandler(
       message: 'Public product retrieved successfully',
       data: { product },
     });
+  },
+);
+
+export const getPublicProductMedia = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const slugOrId = String(req.params['slugOrId'] ?? '').trim();
+    const category = String(req.params['category'] ?? '').trim() as UploadCategory;
+    const fileId = String(req.params['fileId'] ?? '').trim();
+
+    if (category !== 'images') {
+      throw AppError.forbidden('Only published product images are publicly accessible');
+    }
+
+    const filter: Record<string, unknown> = Types.ObjectId.isValid(slugOrId)
+      ? { _id: slugOrId, status: 'published' }
+      : { slug: slugOrId.toLowerCase(), status: 'published' };
+
+    const doc = await Product.findOne(filter).select('images').lean().exec();
+    if (!doc) {
+      throw AppError.notFound('Product not found');
+    }
+
+    const matched = (doc.images ?? []).find((item) => item.fileId === fileId);
+    if (!matched || !matched.mimeType.startsWith('image/')) {
+      throw AppError.notFound('Image not found');
+    }
+
+    const buffer = await readStoredFile('images', fileId);
+    res.setHeader('Content-Type', matched.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.status(200).send(buffer);
   },
 );
