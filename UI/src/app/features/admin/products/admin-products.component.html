@@ -1,0 +1,431 @@
+<div class="products-page">
+  <app-card variant="elevated">
+    <div class="products-header">
+      <div>
+        <span class="text-label text-accent">Catalog Management</span>
+        <h1 class="text-h2 mt-1">Products</h1>
+        <p class="text-body-sm text-secondary m-0 products-subtitle">
+          Manage product listings, active category assignments, descriptions, and publication states.
+        </p>
+      </div>
+
+      <div>
+        <app-button variant="primary" (clicked)="openCreateModal()">
+          + Add Product
+        </app-button>
+      </div>
+    </div>
+
+    <div class="products-summary" aria-label="Product counts">
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Total</span>
+        <strong class="summary-value">{{ totalCount() }}</strong>
+      </div>
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Published</span>
+        <strong class="summary-value">{{ publishedCount() }}</strong>
+      </div>
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Draft</span>
+        <strong class="summary-value">{{ draftCount() }}</strong>
+      </div>
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Archived</span>
+        <strong class="summary-value">{{ archivedCount() }}</strong>
+      </div>
+    </div>
+  </app-card>
+
+  @if (confirmationMessage(); as message) {
+    <div class="status-banner status-banner--success" role="status" aria-live="polite">
+      <span class="text-body-sm">{{ message }}</span>
+      <button
+        type="button"
+        class="banner-dismiss"
+        aria-label="Dismiss confirmation message"
+        (click)="dismissConfirmation()"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (actionError(); as error) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">{{ error }}</span>
+      <button
+        type="button"
+        class="banner-dismiss"
+        aria-label="Dismiss error message"
+        (click)="dismissActionError()"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (categoriesError(); as catError) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">Active categories could not be loaded: {{ catError }}</span>
+      <button type="button" class="banner-dismiss" (click)="loadActiveCategories()">
+        Retry Categories
+      </button>
+    </div>
+  }
+
+  <app-card>
+    <div class="toolbar">
+      <div class="toolbar-inputs">
+        <input
+          id="product-search"
+          type="search"
+          class="form-control toolbar-search"
+          aria-label="Search products"
+          placeholder="Search products by name, category, or summary..."
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+
+        <select
+          id="product-category-filter"
+          class="form-control toolbar-category"
+          aria-label="Filter by category"
+          [value]="categoryFilter()"
+          (change)="onCategoryFilterChange($event)"
+        >
+          <option value="all">All Categories</option>
+          @for (cat of activeCategories(); track cat.id) {
+            <option [value]="cat.id">{{ cat.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="toolbar-filters" role="group" aria-label="Filter products by status">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'all'"
+          [attr.aria-pressed]="statusFilter() === 'all'"
+          (click)="setStatusFilter('all')"
+        >
+          All
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'draft'"
+          [attr.aria-pressed]="statusFilter() === 'draft'"
+          (click)="setStatusFilter('draft')"
+        >
+          Draft
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'published'"
+          [attr.aria-pressed]="statusFilter() === 'published'"
+          (click)="setStatusFilter('published')"
+        >
+          Published
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'archived'"
+          [attr.aria-pressed]="statusFilter() === 'archived'"
+          (click)="setStatusFilter('archived')"
+        >
+          Archived
+        </button>
+      </div>
+    </div>
+  </app-card>
+
+  @if (loadingProducts()) {
+    <app-card>
+      <app-loading label="Loading products..." />
+    </app-card>
+  } @else if (loadError(); as error) {
+    <app-card>
+      <div class="error-state" role="alert">
+        <span class="form-error">Load Error</span>
+        <h2 class="text-h3 m-0">Unable to display products</h2>
+        <p class="text-body-sm text-secondary m-0">{{ error }}</p>
+        <app-button variant="secondary" size="sm" (clicked)="loadProducts()">
+          Retry
+        </app-button>
+      </div>
+    </app-card>
+  } @else if (products().length === 0) {
+    <app-empty-state
+      eyebrow="Empty Catalog"
+      title="No products yet"
+      description="Create your first product entry and assign it to an active category."
+    >
+      <app-button variant="primary" size="sm" (clicked)="openCreateModal()">
+        Create Product
+      </app-button>
+    </app-empty-state>
+  } @else if (filteredProducts().length === 0) {
+    <app-empty-state
+      eyebrow="No Results"
+      title="No matching products"
+      description="No products match the current search, category, or status filter."
+    >
+      @if (hasActiveFilters()) {
+        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
+          Reset Filters
+        </app-button>
+      }
+    </app-empty-state>
+  } @else {
+    <app-card>
+      <table class="product-table">
+        <thead>
+          <tr>
+            <th scope="col">Product</th>
+            <th scope="col">Category</th>
+            <th scope="col">Status</th>
+            <th scope="col">Updated</th>
+            <th scope="col" class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of filteredProducts(); track product.id) {
+            <tr class="product-row">
+              <td class="cell-name" data-label="Product">
+                <span class="product-name">{{ product.name }}</span>
+                <span class="text-caption text-muted product-summary">{{ product.shortDescription }}</span>
+              </td>
+              <td class="cell-category" data-label="Category">
+                <span class="text-body-sm">{{ product.categoryName }}</span>
+              </td>
+              <td class="cell-status" data-label="Status">
+                <app-badge [variant]="statusBadgeVariant(product.status)">
+                  {{ statusLabel(product.status) }}
+                </app-badge>
+              </td>
+              <td class="cell-updated" data-label="Updated">
+                <span class="text-caption text-muted">{{ product.updatedAt }}</span>
+              </td>
+              <td class="cell-actions" data-label="Actions">
+                <div class="row-actions">
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    [ariaLabel]="'Edit ' + product.name"
+                    (clicked)="openEditModal(product)"
+                  >
+                    Edit
+                  </app-button>
+                  <app-button
+                    [variant]="product.status === 'archived' ? 'primary' : 'bronze-outline'"
+                    size="sm"
+                    [ariaLabel]="
+                      (product.status === 'archived' ? 'Publish ' : 'Archive ') + product.name
+                    "
+                    (clicked)="requestStatusChange(product)"
+                  >
+                    {{ product.status === 'archived' ? 'Publish' : 'Archive' }}
+                  </app-button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-card>
+  }
+</div>
+
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFormModal()">
+    <div
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="product-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="text-label text-accent">
+            {{ editingProduct() ? 'Edit Product' : 'New Product' }}
+          </span>
+          <h2 id="product-modal-title" class="text-h3 mt-1">
+            {{ editingProduct() ? 'Update Product' : 'Create Product' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          aria-label="Close product form"
+          [disabled]="saving()"
+          (click)="closeFormModal()"
+        >
+          &times;
+        </button>
+      </div>
+
+      @if (formError(); as error) {
+        <div class="status-banner status-banner--error" role="alert">
+          <span class="text-body-sm">{{ error }}</span>
+        </div>
+      }
+
+      <form class="product-form" [formGroup]="productForm" (ngSubmit)="submitProductForm()" novalidate>
+        <app-form-field
+          label="Product Name"
+          forId="product-name"
+          [required]="true"
+          [errorText]="getNameError()"
+        >
+          <input
+            id="product-name"
+            type="text"
+            class="form-control"
+            formControlName="name"
+            placeholder="e.g., Groundnuts"
+            [class.is-invalid]="!!getNameError()"
+            [attr.aria-invalid]="!!getNameError()"
+          />
+        </app-form-field>
+
+        <app-form-field
+          label="Category"
+          forId="product-category"
+          [required]="true"
+          [helpText]="
+            loadingCategories()
+              ? 'Loading active categories...'
+              : activeCategories().length === 0
+                ? 'No active categories available. Activate or create a category first.'
+                : 'Only active categories from the catalog are selectable.'
+          "
+          [errorText]="getCategoryError()"
+        >
+          <select
+            id="product-category"
+            class="form-control"
+            formControlName="categoryId"
+            [class.is-invalid]="!!getCategoryError()"
+            [attr.aria-invalid]="!!getCategoryError()"
+          >
+            <option value="">Select an active category</option>
+            @for (cat of activeCategories(); track cat.id) {
+              <option [value]="cat.id">{{ cat.name }}</option>
+            }
+          </select>
+        </app-form-field>
+
+        <app-form-field
+          label="Short Description"
+          forId="product-short-description"
+          [required]="true"
+          [helpText]="getShortDescHelpText()"
+          [errorText]="getShortDescriptionError()"
+        >
+          <textarea
+            id="product-short-description"
+            class="form-control"
+            rows="2"
+            formControlName="shortDescription"
+            placeholder="Concise summary for product cards and listings..."
+            [class.is-invalid]="!!getShortDescriptionError()"
+            [attr.aria-invalid]="!!getShortDescriptionError()"
+          ></textarea>
+        </app-form-field>
+
+        <app-form-field
+          label="Detailed Description"
+          forId="product-detailed-description"
+          [required]="true"
+          [helpText]="getDetailedDescHelpText()"
+          [errorText]="getDetailedDescriptionError()"
+        >
+          <textarea
+            id="product-detailed-description"
+            class="form-control"
+            rows="4"
+            formControlName="detailedDescription"
+            placeholder="Full product overview, export specifications, and handling notes..."
+            [class.is-invalid]="!!getDetailedDescriptionError()"
+            [attr.aria-invalid]="!!getDetailedDescriptionError()"
+          ></textarea>
+        </app-form-field>
+
+        <app-form-field label="Product Status" forId="product-status" [required]="true">
+          <select id="product-status" class="form-control" formControlName="status">
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+            <option value="archived">Archived</option>
+          </select>
+        </app-form-field>
+
+        <div class="modal-actions">
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="saving()"
+            (clicked)="closeFormModal()"
+          >
+            Cancel
+          </app-button>
+          <app-button type="submit" variant="primary" size="sm" [loading]="saving()">
+            {{ editingProduct() ? 'Save Changes' : 'Create Product' }}
+          </app-button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (pendingStatusChange(); as pending) {
+  <div class="modal-backdrop" (click)="cancelStatusChange()">
+    <div
+      class="modal-panel modal-panel--compact"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-product-status-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="text-label text-accent">Confirm Status Change</span>
+          <h2 id="confirm-product-status-title" class="text-h3 mt-1">
+            {{ pending.nextStatus === 'archived' ? 'Archive Product' : 'Publish Product' }}
+          </h2>
+        </div>
+      </div>
+
+      <p class="text-body-sm text-secondary m-0">
+        @if (pending.nextStatus === 'archived') {
+          Archiving <strong>{{ pending.product.name }}</strong> marks this entry as archived. You
+          can change its status back anytime.
+        } @else {
+          Publishing <strong>{{ pending.product.name }}</strong> marks this product entry as
+          published.
+        }
+      </p>
+
+      <div class="modal-actions">
+        <app-button
+          variant="secondary"
+          size="sm"
+          [disabled]="toggling()"
+          (clicked)="cancelStatusChange()"
+        >
+          Cancel
+        </app-button>
+        <app-button
+          [variant]="pending.nextStatus === 'archived' ? 'bronze-outline' : 'primary'"
+          size="sm"
+          [loading]="toggling()"
+          (clicked)="confirmStatusChange()"
+        >
+          {{ pending.nextStatus === 'archived' ? 'Confirm Archive' : 'Confirm Publish' }}
+        </app-button>
+      </div>
+    </div>
+  </div>
+}

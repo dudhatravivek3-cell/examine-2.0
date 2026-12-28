@@ -38,6 +38,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'products',
+        title: 'EXAMINE V2 — Products',
+        loadComponent: () =>
+          import('./features/admin/products/admin-products.component').then(
+            (m) => m.AdminProductsComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },
