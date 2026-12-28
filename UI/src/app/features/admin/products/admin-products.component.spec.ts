@@ -47,6 +47,7 @@ const SAMPLE_PRODUCT: ApiProductDto = {
   detailedDescription:
     'Cleaned, graded, and moisture-checked groundnut lots prepared for international export.',
   status: 'published',
+  availableOnRequest: false,
   specifications: [
     {
       key: 'moisture_content',

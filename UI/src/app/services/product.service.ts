@@ -163,6 +163,7 @@ export class ProductService {
       shortDescription: input.shortDescription.trim(),
       detailedDescription: input.detailedDescription.trim(),
       status: input.status,
+      availableOnRequest: input.availableOnRequest,
       specifications: input.specifications.map((spec, index) => ({
         ...(spec.key ? { key: spec.key } : {}),
         label: spec.label.trim(),
@@ -198,6 +199,7 @@ export class ProductService {
       shortDescription: dto.shortDescription,
       detailedDescription: dto.detailedDescription,
       status: dto.status,
+      availableOnRequest: Boolean(dto.availableOnRequest),
       specifications: (dto.specifications ?? []).map((spec) => ({
         ...spec,
         options: [...(spec.options ?? [])],

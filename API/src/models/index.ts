@@ -18,3 +18,8 @@ export type {
   ProductStatus,
   SpecificationFieldType,
 } from './product.model.js';
+export { InventoryBatch } from './inventory-batch.model.js';
+export type {
+  InventoryBatchAttributes,
+  InventoryBatchDocument,
+} from './inventory-batch.model.js';

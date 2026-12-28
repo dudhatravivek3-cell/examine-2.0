@@ -162,6 +162,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     shortDescription: ['', [trimmedTextValidator(5), Validators.maxLength(220)]],
     detailedDescription: ['', [trimmedTextValidator(10), Validators.maxLength(2000)]],
     status: ['draft' as ProductStatus, [Validators.required]],
+    availableOnRequest: [false],
     specifications: this.fb.array<FormGroup>([]),
   });
 
@@ -352,6 +353,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       shortDescription: '',
       detailedDescription: '',
       status: 'draft',
+      availableOnRequest: false,
     });
     this.productForm.markAsPristine();
     this.productForm.markAsUntouched();
@@ -565,6 +567,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       shortDescription: raw.shortDescription.trim(),
       detailedDescription: raw.detailedDescription.trim(),
       status: raw.status,
+      availableOnRequest: raw.availableOnRequest,
       specifications: specsResult.items,
       images: this.uploadedImages().map((img, index) => ({ ...img, displayOrder: index })),
       documents: this.uploadedDocuments().map((doc, index) => ({ ...doc, displayOrder: index })),
@@ -761,6 +764,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       shortDescription: product.shortDescription,
       detailedDescription: product.detailedDescription,
       status: product.status,
+      availableOnRequest: product.availableOnRequest,
     });
     this.productForm.markAsPristine();
     this.productForm.markAsUntouched();

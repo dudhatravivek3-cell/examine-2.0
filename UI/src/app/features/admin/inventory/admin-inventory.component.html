@@ -1,0 +1,477 @@
+<div class="inventory-page col-stack">
+  <app-card variant="elevated">
+    <div class="inventory-header row-between row-resp">
+      <div>
+        <span class="text-label text-accent">Internal Stock Records</span>
+        <h1 class="text-h2 mt-1">Inventory Batches</h1>
+        <p class="text-body-sm text-secondary m-0">
+          Track internal PCS and carat batches by product. Exact quantities are never exposed publicly.
+        </p>
+      </div>
+
+      <app-button variant="primary" (clicked)="openCreateModal()">
+        + Add Batch
+      </app-button>
+    </div>
+
+    <div class="tabs-bar flex-wrap" role="tablist" aria-label="Inventory views">
+      <button
+        type="button"
+        role="tab"
+        class="filter-pill"
+        [class.is-selected]="activeTab() === 'batches'"
+        [attr.aria-selected]="activeTab() === 'batches'"
+        (click)="setTab('batches')"
+      >
+        Batches ({{ totalCount() }})
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="filter-pill"
+        [class.is-selected]="activeTab() === 'summaries'"
+        [attr.aria-selected]="activeTab() === 'summaries'"
+        (click)="setTab('summaries')"
+      >
+        Product Summary ({{ summaries().length }})
+      </button>
+    </div>
+  </app-card>
+
+  @if (confirmationMessage(); as message) {
+    <div class="status-banner status-banner--success" role="status" aria-live="polite">
+      <span class="text-body-sm">{{ message }}</span>
+      <button type="button" class="banner-dismiss" (click)="dismissConfirmation()">Dismiss</button>
+    </div>
+  }
+
+  @if (actionError(); as error) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">{{ error }}</span>
+      <button type="button" class="banner-dismiss" (click)="dismissActionError()">Dismiss</button>
+    </div>
+  }
+
+  @if (productsError(); as err) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">Products could not be loaded: {{ err }}</span>
+      <button type="button" class="banner-dismiss" (click)="loadProducts()">Retry Products</button>
+    </div>
+  }
+
+  @if (activeTab() === 'batches') {
+    <app-card>
+      <div class="row-between row-resp">
+        <div class="toolbar-inputs row-resp">
+          <input
+            id="inventory-search"
+            type="search"
+            class="form-control toolbar-search"
+            aria-label="Search inventory batches"
+            placeholder="Search by batch reference or remarks..."
+            [value]="searchQuery()"
+            (input)="onSearchInput($event)"
+          />
+
+          <select
+            id="inventory-product-filter"
+            class="form-control toolbar-product"
+            aria-label="Filter by product"
+            [value]="productFilter()"
+            (change)="onProductFilterChange($event)"
+          >
+            <option value="all">All Products</option>
+            @for (product of products(); track product.id) {
+              <option [value]="product.id">{{ product.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="flex-wrap" role="group" aria-label="Filter batches by status">
+          <button
+            type="button"
+            class="filter-pill"
+            [class.is-selected]="statusFilter() === 'all'"
+            [attr.aria-pressed]="statusFilter() === 'all'"
+            (click)="setStatusFilter('all')"
+          >
+            All
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            [class.is-selected]="statusFilter() === 'active'"
+            [attr.aria-pressed]="statusFilter() === 'active'"
+            (click)="setStatusFilter('active')"
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            [class.is-selected]="statusFilter() === 'inactive'"
+            [attr.aria-pressed]="statusFilter() === 'inactive'"
+            (click)="setStatusFilter('inactive')"
+          >
+            Inactive
+          </button>
+        </div>
+      </div>
+    </app-card>
+
+    @if (loadingBatches()) {
+      <app-card><app-loading label="Loading inventory batches..." /></app-card>
+    } @else if (loadError(); as error) {
+      <app-card>
+        <div class="error-state col-stack" role="alert">
+          <span class="form-error">Load Error</span>
+          <h2 class="text-h3 m-0">Unable to display inventory batches</h2>
+          <p class="text-body-sm text-secondary m-0">{{ error }}</p>
+          <app-button variant="secondary" size="sm" (clicked)="loadBatches()">Retry</app-button>
+        </div>
+      </app-card>
+    } @else if (batches().length === 0 && !hasActiveFilters()) {
+      <app-empty-state
+        eyebrow="Empty Inventory"
+        title="No inventory batches yet"
+        description="Add an inventory batch linked to a product to track PCS and carats."
+      >
+        <app-button variant="primary" size="sm" (clicked)="openCreateModal()">Add Batch</app-button>
+      </app-empty-state>
+    } @else if (batches().length === 0) {
+      <app-empty-state
+        eyebrow="No Results"
+        title="No matching batches"
+        description="No batches match the current search, product, or status filter."
+      >
+        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">Reset Filters</app-button>
+      </app-empty-state>
+    } @else {
+      <app-card>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Batch</th>
+              <th scope="col">Product</th>
+              <th scope="col">Initial (PCS / Carats)</th>
+              <th scope="col">Available (PCS / Carats)</th>
+              <th scope="col">Entry Date</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (batch of batches(); track batch.id) {
+              <tr class="batch-row">
+                <td class="cell-primary" data-label="Batch">
+                  <span class="item-title">{{ batch.batchNumber }}</span>
+                  @if (batch.remarks) {
+                    <span class="text-caption text-muted item-sub">{{ batch.remarks }}</span>
+                  }
+                </td>
+                <td data-label="Product">{{ batch.productName }}</td>
+                <td data-label="Initial">{{ batch.initialPcs }} / {{ batch.initialCarats }}</td>
+                <td data-label="Available">{{ batch.availablePcs }} / {{ batch.availableCarats }}</td>
+                <td data-label="Entry Date">
+                  <span class="text-caption text-muted">{{ batch.entryDate }}</span>
+                </td>
+                <td class="cell-status" data-label="Status">
+                  <app-badge [variant]="batch.isActive ? 'success' : 'neutral'">
+                    {{ batch.isActive ? 'Active' : 'Inactive' }}
+                  </app-badge>
+                </td>
+                <td class="cell-actions" data-label="Actions">
+                  <div class="row-actions flex-wrap">
+                    <app-button
+                      variant="secondary"
+                      size="sm"
+                      [ariaLabel]="'Edit ' + batch.batchNumber"
+                      (clicked)="openEditModal(batch)"
+                    >
+                      Edit
+                    </app-button>
+                    <app-button
+                      [variant]="batch.isActive ? 'bronze-outline' : 'primary'"
+                      size="sm"
+                      [ariaLabel]="(batch.isActive ? 'Deactivate ' : 'Activate ') + batch.batchNumber"
+                      (clicked)="requestStatusChange(batch)"
+                    >
+                      {{ batch.isActive ? 'Deactivate' : 'Activate' }}
+                    </app-button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <div class="pagination-bar row-between row-resp" aria-label="Inventory pagination">
+          <span class="text-body-sm text-muted">{{ pageRangeLabel() }}</span>
+          <div class="flex-wrap">
+            <label class="text-caption text-muted" for="inventory-page-size">Per page</label>
+            <select
+              id="inventory-page-size"
+              class="form-control page-size-select"
+              [value]="limit()"
+              (change)="onPageSizeChange($event)"
+            >
+              <option [value]="5">5</option>
+              <option [value]="10">10</option>
+              <option [value]="20">20</option>
+            </select>
+            <app-button
+              variant="secondary"
+              size="sm"
+              [disabled]="!hasPrevPage()"
+              (clicked)="goToPage(currentPage() - 1)"
+            >
+              Previous
+            </app-button>
+            <span class="text-body-sm">Page {{ currentPage() }} of {{ totalPages() || 1 }}</span>
+            <app-button
+              variant="secondary"
+              size="sm"
+              [disabled]="!hasNextPage()"
+              (clicked)="goToPage(currentPage() + 1)"
+            >
+              Next
+            </app-button>
+          </div>
+        </div>
+      </app-card>
+    }
+  } @else {
+    @if (loadingSummaries()) {
+      <app-card><app-loading label="Loading product inventory summaries..." /></app-card>
+    } @else if (summaryError(); as error) {
+      <app-card>
+        <div class="error-state col-stack" role="alert">
+          <span class="form-error">Summary Error</span>
+          <p class="text-body-sm text-secondary m-0">{{ error }}</p>
+          <app-button variant="secondary" size="sm" (clicked)="loadSummaries()">Retry</app-button>
+        </div>
+      </app-card>
+    } @else if (summaries().length === 0) {
+      <app-empty-state
+        eyebrow="No Products"
+        title="No product inventory summaries yet"
+        description="Create products first to review internal inventory summaries."
+      />
+    } @else {
+      <app-card>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Product</th>
+              <th scope="col">Initial (PCS / Carats)</th>
+              <th scope="col">Available (PCS / Carats)</th>
+              <th scope="col">Active Batches</th>
+              <th scope="col">Inactive Batches</th>
+              <th scope="col" class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (summary of summaries(); track summary.productId) {
+              <tr class="summary-row">
+                <td class="cell-primary" data-label="Product">
+                  <span class="item-title">{{ summary.productName }}</span>
+                </td>
+                <td data-label="Initial">
+                  {{ summary.totalInitialPcs }} / {{ summary.totalInitialCarats }}
+                </td>
+                <td data-label="Available">
+                  {{ summary.totalAvailablePcs }} / {{ summary.totalAvailableCarats }}
+                </td>
+                <td data-label="Active">{{ summary.activeBatchCount }}</td>
+                <td data-label="Inactive">{{ summary.inactiveBatchCount }}</td>
+                <td class="cell-actions" data-label="Actions">
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    (clicked)="viewProductBatches(summary.productId)"
+                  >
+                    View Batches
+                  </app-button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-card>
+    }
+  }
+</div>
+
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFormModal()">
+    <div
+      class="modal-panel col-stack"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="batch-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="row-between">
+        <div>
+          <span class="text-label text-accent">{{ editingBatch() ? 'Edit Batch' : 'New Batch' }}</span>
+          <h2 id="batch-modal-title" class="text-h3 mt-1">
+            {{ editingBatch() ? 'Update Inventory Batch' : 'Create Inventory Batch' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          aria-label="Close batch form"
+          [disabled]="saving()"
+          (click)="closeFormModal()"
+        >
+          &times;
+        </button>
+      </div>
+
+      @if (loadingDetails()) {
+        <app-loading [inline]="true" size="sm" label="Refreshing batch details..." />
+      }
+
+      @if (formError(); as error) {
+        <div class="status-banner status-banner--error" role="alert">
+          <span class="text-body-sm">{{ error }}</span>
+        </div>
+      }
+
+      <form class="col-stack" [formGroup]="batchForm" (ngSubmit)="submitBatchForm()" novalidate>
+        <app-form-field
+          label="Product"
+          forId="batch-product"
+          [required]="true"
+          [errorText]="getFieldError('productId')"
+        >
+          <select id="batch-product" class="form-control" formControlName="productId">
+            <option value="">Select a product</option>
+            @for (product of products(); track product.id) {
+              <option [value]="product.id">{{ product.name }}</option>
+            }
+          </select>
+        </app-form-field>
+
+        <app-form-field
+          label="Batch Number / Reference"
+          forId="batch-number"
+          [required]="true"
+          [errorText]="getFieldError('batchNumber')"
+        >
+          <input
+            id="batch-number"
+            type="text"
+            class="form-control"
+            formControlName="batchNumber"
+            placeholder="e.g., GN-2026-001"
+          />
+        </app-form-field>
+
+        <div class="qty-grid">
+          <app-form-field label="Initial PCS" forId="batch-initial-pcs" [required]="true">
+            <input id="batch-initial-pcs" type="number" min="0" step="1" class="form-control" formControlName="initialPcs" />
+          </app-form-field>
+          <app-form-field label="Initial Carats" forId="batch-initial-carats" [required]="true">
+            <input id="batch-initial-carats" type="number" min="0" step="0.01" class="form-control" formControlName="initialCarats" />
+          </app-form-field>
+          <app-form-field
+            label="Available PCS"
+            forId="batch-available-pcs"
+            [required]="true"
+            [errorText]="getAvailablePcsError()"
+          >
+            <input id="batch-available-pcs" type="number" min="0" step="1" class="form-control" formControlName="availablePcs" />
+          </app-form-field>
+          <app-form-field
+            label="Available Carats"
+            forId="batch-available-carats"
+            [required]="true"
+            [errorText]="getAvailableCaratsError()"
+          >
+            <input id="batch-available-carats" type="number" min="0" step="0.01" class="form-control" formControlName="availableCarats" />
+          </app-form-field>
+        </div>
+
+        <app-form-field
+          label="Stock Entry Date"
+          forId="batch-entry-date"
+          [required]="true"
+          [errorText]="getFieldError('entryDate')"
+        >
+          <input id="batch-entry-date" type="date" class="form-control" formControlName="entryDate" />
+        </app-form-field>
+
+        <label class="form-check">
+          <input type="checkbox" class="form-check-input" formControlName="isActive" />
+          <span>Active batch (counts toward public availability)</span>
+        </label>
+
+        <app-form-field label="Internal Remarks" forId="batch-remarks">
+          <textarea
+            id="batch-remarks"
+            class="form-control"
+            rows="2"
+            formControlName="remarks"
+            placeholder="Internal notes (not visible publicly)..."
+          ></textarea>
+        </app-form-field>
+
+        <div class="modal-actions flex-wrap">
+          <app-button variant="secondary" size="sm" [disabled]="saving()" (clicked)="closeFormModal()">
+            Cancel
+          </app-button>
+          <app-button type="submit" variant="primary" size="sm" [loading]="saving()">
+            {{ editingBatch() ? 'Save Changes' : 'Create Batch' }}
+          </app-button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (pendingStatusChange(); as pending) {
+  <div class="modal-backdrop" (click)="cancelStatusChange()">
+    <div
+      class="modal-panel modal-panel--compact col-stack"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-batch-status-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="row-between">
+        <div>
+          <span class="text-label text-accent">Confirm Status Change</span>
+          <h2 id="confirm-batch-status-title" class="text-h3 mt-1">
+            {{ pending.nextIsActive ? 'Activate Batch' : 'Deactivate Batch' }}
+          </h2>
+        </div>
+      </div>
+
+      <p class="text-body-sm text-secondary m-0">
+        @if (pending.nextIsActive) {
+          Activating <strong>{{ pending.batch.batchNumber }}</strong> will include its available stock
+          when calculating public product availability.
+        } @else {
+          Deactivating <strong>{{ pending.batch.batchNumber }}</strong> excludes this batch from
+          public availability calculations while preserving internal records.
+        }
+      </p>
+
+      <div class="modal-actions flex-wrap">
+        <app-button variant="secondary" size="sm" [disabled]="toggling()" (clicked)="cancelStatusChange()">
+          Cancel
+        </app-button>
+        <app-button
+          [variant]="pending.nextIsActive ? 'primary' : 'bronze-outline'"
+          size="sm"
+          [loading]="toggling()"
+          (clicked)="confirmStatusChange()"
+        >
+          {{ pending.nextIsActive ? 'Confirm Activate' : 'Confirm Deactivate' }}
+        </app-button>
+      </div>
+    </div>
+  </div>
+}

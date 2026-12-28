@@ -179,6 +179,7 @@ const productBodySchema = {
   shortDescription: { type: 'string' as const, required: true, minLength: 5, maxLength: 220 },
   detailedDescription: { type: 'string' as const, required: true, minLength: 10, maxLength: 2000 },
   status: { type: 'string' as const, enumValues: PRODUCT_STATUSES },
+  availableOnRequest: { type: 'boolean' as const },
   specifications: {
     type: 'array' as const,
     maxLength: 30,

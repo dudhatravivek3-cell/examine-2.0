@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getAdminProfile, getRestrictedSummary } from '../controllers/admin.controller.js';
 import { authenticateAdmin, authorizeRoles } from '../middleware/auth.middleware.js';
+import { inventoryBatchRoutes } from './inventory-batch.routes.js';
 import { productCategoryRoutes } from './product-category.routes.js';
 import { productRoutes } from './product.routes.js';
 
@@ -12,5 +13,6 @@ adminRoutes.get('/me', getAdminProfile);
 adminRoutes.get('/restricted', authorizeRoles('super_admin'), getRestrictedSummary);
 adminRoutes.use('/categories', productCategoryRoutes);
 adminRoutes.use('/products', productRoutes);
+adminRoutes.use('/inventory', inventoryBatchRoutes);
 
 export { adminRoutes };

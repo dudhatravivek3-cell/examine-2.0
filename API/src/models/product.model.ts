@@ -35,6 +35,7 @@ export interface ProductAttributes {
   shortDescription: string;
   detailedDescription: string;
   status: ProductStatus;
+  availableOnRequest: boolean;
   specifications: ProductSpecificationAttributes[];
   images: ProductMediaAttributes[];
   documents: ProductMediaAttributes[];
@@ -184,6 +185,11 @@ const productSchema = new Schema<ProductAttributes>(
       type: String,
       enum: PRODUCT_STATUSES,
       default: 'draft',
+      required: true,
+    },
+    availableOnRequest: {
+      type: Boolean,
+      default: false,
       required: true,
     },
     specifications: {

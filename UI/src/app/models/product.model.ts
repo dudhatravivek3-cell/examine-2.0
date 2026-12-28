@@ -42,6 +42,7 @@ export interface ApiProductDto {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly status: ProductStatus;
+  readonly availableOnRequest: boolean;
   readonly specifications: readonly ProductSpecification[];
   readonly images: readonly ProductMediaItem[];
   readonly documents: readonly ProductMediaItem[];
@@ -58,6 +59,7 @@ export interface Product {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly status: ProductStatus;
+  readonly availableOnRequest: boolean;
   readonly specifications: readonly ProductSpecification[];
   readonly images: readonly ProductMediaItem[];
   readonly documents: readonly ProductMediaItem[];
@@ -71,6 +73,7 @@ export interface ProductInput {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly status: ProductStatus;
+  readonly availableOnRequest: boolean;
   readonly specifications: readonly ProductSpecification[];
   readonly images: readonly ProductMediaItem[];
   readonly documents: readonly ProductMediaItem[];

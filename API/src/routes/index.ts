@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminRoutes } from './admin.routes.js';
 import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
+import { publicProductRoutes } from './public-product.routes.js';
 import { uploadRoutes } from './upload.routes.js';
 
 const apiRouter = Router();
@@ -10,5 +11,6 @@ apiRouter.use('/health', healthRoutes);
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/uploads', uploadRoutes);
+apiRouter.use('/products', publicProductRoutes);
 
 export { apiRouter };

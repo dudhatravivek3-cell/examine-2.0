@@ -40,6 +40,7 @@ export interface ProductRecord {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly status: ProductStatus;
+  readonly availableOnRequest: boolean;
   readonly specifications: readonly ProductSpecificationAttributes[];
   readonly images: readonly ProductMediaAttributes[];
   readonly documents: readonly ProductMediaAttributes[];
@@ -77,6 +78,7 @@ export interface UpsertProductInput {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly status?: ProductStatus;
+  readonly availableOnRequest?: boolean;
   readonly specifications?: readonly ProductSpecificationInput[];
   readonly images?: readonly ProductMediaInput[];
   readonly documents?: readonly ProductMediaInput[];
@@ -106,6 +108,7 @@ export interface ProductRepository {
     shortDescription: string;
     detailedDescription: string;
     status: ProductStatus;
+    availableOnRequest: boolean;
     specifications: ProductSpecificationAttributes[];
     images: ProductMediaAttributes[];
     documents: ProductMediaAttributes[];
@@ -119,6 +122,7 @@ export interface ProductRepository {
       shortDescription: string;
       detailedDescription: string;
       status: ProductStatus;
+      availableOnRequest: boolean;
       specifications: ProductSpecificationAttributes[];
       images: ProductMediaAttributes[];
       documents: ProductMediaAttributes[];
@@ -153,6 +157,7 @@ function mapProductDoc(doc: {
   shortDescription: string;
   detailedDescription: string;
   status: ProductStatus;
+  availableOnRequest?: boolean;
   specifications?: ProductSpecificationAttributes[];
   images?: ProductMediaAttributes[];
   documents?: ProductMediaAttributes[];
@@ -169,6 +174,7 @@ function mapProductDoc(doc: {
     shortDescription: doc.shortDescription,
     detailedDescription: doc.detailedDescription,
     status: doc.status,
+    availableOnRequest: Boolean(doc.availableOnRequest),
     specifications: (doc.specifications ?? []).map((spec) => ({
       ...spec,
       options: [...(spec.options ?? [])],
@@ -475,6 +481,7 @@ export async function createProduct(
   const shortDescription = input.shortDescription.trim();
   const detailedDescription = input.detailedDescription.trim();
   const status: ProductStatus = input.status ?? 'draft';
+  const availableOnRequest = Boolean(input.availableOnRequest);
 
   const category = await repo.findCategoryById(input.categoryId);
   if (!category) {
@@ -504,6 +511,7 @@ export async function createProduct(
     shortDescription,
     detailedDescription,
     status,
+    availableOnRequest,
     specifications,
     images,
     documents,
@@ -525,6 +533,7 @@ export async function updateProduct(
   const shortDescription = input.shortDescription.trim();
   const detailedDescription = input.detailedDescription.trim();
   const status: ProductStatus = input.status ?? existing.status;
+  const availableOnRequest = input.availableOnRequest ?? existing.availableOnRequest;
 
   const category = await repo.findCategoryById(input.categoryId);
   if (!category) {
@@ -556,6 +565,7 @@ export async function updateProduct(
     shortDescription,
     detailedDescription,
     status,
+    availableOnRequest,
     specifications,
     images,
     documents,

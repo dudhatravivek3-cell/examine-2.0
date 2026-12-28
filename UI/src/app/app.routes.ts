@@ -46,6 +46,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'inventory',
+        title: 'EXAMINE V2 — Inventory',
+        loadComponent: () =>
+          import('./features/admin/inventory/admin-inventory.component').then(
+            (m) => m.AdminInventoryComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },
