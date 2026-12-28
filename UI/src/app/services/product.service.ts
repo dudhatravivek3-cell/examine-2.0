@@ -1,184 +1,211 @@
-import { inject, Injectable, InjectionToken } from '@angular/core';
-import { delay, Observable, of, switchMap, throwError } from 'rxjs';
-import { Product, ProductInput, ProductStatus } from '../models/product.model';
-
-export const PRODUCT_MOCK_DELAY_MS = new InjectionToken<number>('PRODUCT_MOCK_DELAY_MS', {
-  providedIn: 'root',
-  factory: () => 150,
-});
-
-const INITIAL_MOCK_PRODUCTS: readonly Product[] = [
-  {
-    id: 'prod-1',
-    name: 'Refined Grain Export Lot',
-    categoryId: 'mock-cat-1',
-    categoryName: 'Agricultural Commodities',
-    shortDescription: 'Export-compliant bulk grain shipment prepared for containerized transit.',
-    detailedDescription:
-      'Standardized bulk agricultural grain packed for international port dispatch with moisture-controlled handling and export documentation support.',
-    status: 'published',
-    updatedAt: '2026-12-20',
-  },
-  {
-    id: 'prod-2',
-    name: 'Industrial Base Polymer',
-    categoryId: 'mock-cat-2',
-    categoryName: 'Industrial Chemicals',
-    shortDescription: 'Commercial-grade polymer feedstock for manufacturing supply chains.',
-    detailedDescription:
-      'Uniform industrial polymer resin supplied in palletized bulk packaging for regional and overseas industrial manufacturing buyers.',
-    status: 'draft',
-    updatedAt: '2026-12-22',
-  },
-  {
-    id: 'prod-3',
-    name: 'Structural Steel Billet',
-    categoryId: 'mock-cat-3',
-    categoryName: 'Metals & Minerals',
-    shortDescription: 'Standard metallurgical billet stock for rolling mills and fabrication.',
-    detailedDescription:
-      'Semi-finished ferrous billet inventory prepared for ocean freight and long-term industrial procurement contracts.',
-    status: 'archived',
-    updatedAt: '2026-12-14',
-  },
-];
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { map, Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { ApiErrorResponse, ApiSuccessResponse } from '../models/auth.model';
+import {
+  ApiProductDto,
+  ListProductsParams,
+  PaginatedProductsResult,
+  Product,
+  ProductInput,
+  ProductPaginationMeta,
+  ProductStatus,
+  UploadedFileMetadata,
+} from '../models/product.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
-  private readonly mockDelayMs = inject(PRODUCT_MOCK_DELAY_MS);
-  private products: Product[] = INITIAL_MOCK_PRODUCTS.map((item) => ({ ...item }));
-  private sequence = INITIAL_MOCK_PRODUCTS.length;
+  private readonly http = inject(HttpClient);
+  private readonly productsUrl = `${environment.apiBaseUrl}/admin/products`;
+  private readonly uploadsUrl = `${environment.apiBaseUrl}/uploads`;
 
-  getProducts(simulateError = false): Observable<Product[]> {
-    return this.respond(() => {
-      if (simulateError) {
-        throw new Error('Unable to load products right now. Please try again.');
-      }
-      return this.products.map((item) => ({ ...item }));
-    });
+  getProducts(params: ListProductsParams = {}): Observable<PaginatedProductsResult> {
+    let httpParams = new HttpParams()
+      .set('page', String(params.page ?? 1))
+      .set('limit', String(params.limit ?? 10))
+      .set('status', params.status ?? 'all');
+
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch) {
+      httpParams = httpParams.set('search', trimmedSearch);
+    }
+
+    if (params.categoryId && params.categoryId !== 'all') {
+      httpParams = httpParams.set('categoryId', params.categoryId);
+    }
+
+    return this.http
+      .get<
+        ApiSuccessResponse<{ products: ApiProductDto[] }, ProductPaginationMeta>
+      >(this.productsUrl, { params: httpParams })
+      .pipe(
+        map((response) => {
+          const products = response.data.products.map((dto) => this.mapDtoToProduct(dto));
+          const fallbackMeta: ProductPaginationMeta = {
+            page: params.page ?? 1,
+            limit: params.limit ?? 10,
+            total: products.length,
+            totalPages: products.length > 0 ? 1 : 0,
+            hasNextPage: false,
+            hasPrevPage: false,
+            status: params.status ?? 'all',
+            categoryId: params.categoryId && params.categoryId !== 'all' ? params.categoryId : '',
+            search: trimmedSearch ?? '',
+          };
+
+          return {
+            products,
+            meta: response.meta ?? fallbackMeta,
+          };
+        }),
+      );
+  }
+
+  getProductById(id: string): Observable<Product> {
+    return this.http
+      .get<ApiSuccessResponse<{ product: ApiProductDto }>>(`${this.productsUrl}/${id}`)
+      .pipe(map((response) => this.mapDtoToProduct(response.data.product)));
   }
 
   createProduct(input: ProductInput): Observable<Product> {
-    return this.respond(() => {
-      const normalized = this.normalizeInput(input);
-      this.assertUniqueName(normalized.name);
-
-      this.sequence += 1;
-      const created: Product = {
-        id: `prod-${this.sequence}-${Date.now()}`,
-        name: normalized.name,
-        categoryId: normalized.categoryId,
-        categoryName: normalized.categoryName,
-        shortDescription: normalized.shortDescription,
-        detailedDescription: normalized.detailedDescription,
-        status: normalized.status,
-        updatedAt: this.todayIsoDate(),
-      };
-
-      this.products = [created, ...this.products];
-      return { ...created };
-    });
+    return this.http
+      .post<ApiSuccessResponse<{ product: ApiProductDto }>>(
+        this.productsUrl,
+        this.buildWritePayload(input),
+      )
+      .pipe(map((response) => this.mapDtoToProduct(response.data.product)));
   }
 
   updateProduct(id: string, input: ProductInput): Observable<Product> {
-    return this.respond(() => {
-      const index = this.products.findIndex((item) => item.id === id);
-      if (index === -1) {
-        throw new Error('Selected product could not be found.');
-      }
-
-      const normalized = this.normalizeInput(input);
-      this.assertUniqueName(normalized.name, id);
-
-      const updated: Product = {
-        ...this.products[index],
-        name: normalized.name,
-        categoryId: normalized.categoryId,
-        categoryName: normalized.categoryName,
-        shortDescription: normalized.shortDescription,
-        detailedDescription: normalized.detailedDescription,
-        status: normalized.status,
-        updatedAt: this.todayIsoDate(),
-      };
-
-      this.products = this.products.map((item) => (item.id === id ? updated : item));
-      return { ...updated };
-    });
+    return this.http
+      .put<ApiSuccessResponse<{ product: ApiProductDto }>>(
+        `${this.productsUrl}/${id}`,
+        this.buildWritePayload(input),
+      )
+      .pipe(map((response) => this.mapDtoToProduct(response.data.product)));
   }
 
   setProductStatus(id: string, status: ProductStatus): Observable<Product> {
-    return this.respond(() => {
-      const existing = this.products.find((item) => item.id === id);
-      if (!existing) {
-        throw new Error('Selected product could not be found.');
-      }
+    return this.http
+      .patch<ApiSuccessResponse<{ product: ApiProductDto }>>(
+        `${this.productsUrl}/${id}/status`,
+        { status },
+      )
+      .pipe(map((response) => this.mapDtoToProduct(response.data.product)));
+  }
 
-      const updated: Product = {
-        ...existing,
-        status,
-        updatedAt: this.todayIsoDate(),
-      };
+  uploadImage(file: File): Observable<UploadedFileMetadata> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http
+      .post<ApiSuccessResponse<UploadedFileMetadata>>(`${this.uploadsUrl}/image`, formData)
+      .pipe(map((response) => response.data));
+  }
 
-      this.products = this.products.map((item) => (item.id === id ? updated : item));
-      return { ...updated };
+  uploadDocument(file: File): Observable<UploadedFileMetadata> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http
+      .post<ApiSuccessResponse<UploadedFileMetadata>>(`${this.uploadsUrl}/document`, formData)
+      .pipe(map((response) => response.data));
+  }
+
+  fetchPrivateFile(category: 'images' | 'documents', fileId: string): Observable<Blob> {
+    return this.http.get(`${this.uploadsUrl}/${category}/${fileId}`, {
+      responseType: 'blob',
     });
   }
 
-  private respond<T>(factory: () => T): Observable<T> {
-    return of(null).pipe(
-      this.mockDelayMs > 0 ? delay(this.mockDelayMs) : (source) => source,
-      switchMap(() => {
-        try {
-          return of(factory());
-        } catch (err: unknown) {
-          const error = err instanceof Error ? err : new Error('Unexpected product operation error.');
-          return throwError(() => error);
-        }
-      }),
-    );
+  extractErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return 'Unable to reach the server. Please verify the API is running and try again.';
+      }
+      const apiBody = error.error as Partial<ApiErrorResponse> | null;
+      const apiMsg = apiBody?.error?.message;
+      const details = apiBody?.error?.details;
+
+      if (error.status === 401) {
+        return 'Your admin session has expired or is unauthorized. Please sign in again.';
+      }
+      if (error.status === 403) {
+        return apiMsg || 'You do not have permission to perform this product action.';
+      }
+      if (error.status === 404) {
+        return apiMsg || 'The requested product could not be found.';
+      }
+      if (error.status === 409) {
+        return apiMsg || 'A product with this name or slug already exists.';
+      }
+      if (error.status === 413) {
+        return apiMsg || 'The uploaded file or request exceeds the allowed size limit.';
+      }
+      if (error.status === 400 && Array.isArray(details) && details.length > 0) {
+        return details.map((detail) => detail.message).join(' ');
+      }
+      if (typeof apiMsg === 'string' && apiMsg.trim().length > 0) {
+        return apiMsg;
+      }
+    }
+
+    if (error instanceof Error && error.message.trim()) {
+      return error.message;
+    }
+
+    return 'Unable to complete product request. Please try again.';
   }
 
-  private normalizeInput(input: ProductInput): ProductInput {
-    const name = input.name.trim();
-    const categoryId = input.categoryId.trim();
-    const categoryName = input.categoryName.trim();
-    const shortDescription = input.shortDescription.trim();
-    const detailedDescription = input.detailedDescription.trim();
-
-    if (!name) {
-      throw new Error('Product name is required.');
-    }
-    if (!categoryId || !categoryName) {
-      throw new Error('Please select an active product category.');
-    }
-    if (!shortDescription) {
-      throw new Error('Short description is required.');
-    }
-    if (!detailedDescription) {
-      throw new Error('Detailed description is required.');
-    }
-
+  private buildWritePayload(input: ProductInput): ProductInput {
     return {
-      name,
-      categoryId,
-      categoryName,
-      shortDescription,
-      detailedDescription,
+      name: input.name.trim(),
+      categoryId: input.categoryId.trim(),
+      shortDescription: input.shortDescription.trim(),
+      detailedDescription: input.detailedDescription.trim(),
       status: input.status,
+      specifications: input.specifications.map((spec, index) => ({
+        ...(spec.key ? { key: spec.key } : {}),
+        label: spec.label.trim(),
+        fieldType: spec.fieldType,
+        unit: spec.unit.trim(),
+        required: spec.required,
+        displayOrder: spec.displayOrder ?? index,
+        options: [...spec.options],
+        ...(spec.value !== undefined && spec.value !== null && spec.value !== ''
+          ? { value: spec.value }
+          : {}),
+      })),
+      images: input.images.map((item, index) => ({
+        ...item,
+        title: item.title.trim(),
+        displayOrder: item.displayOrder ?? index,
+      })),
+      documents: input.documents.map((item, index) => ({
+        ...item,
+        title: item.title.trim(),
+        displayOrder: item.displayOrder ?? index,
+      })),
     };
   }
 
-  private assertUniqueName(name: string, excludeId?: string): void {
-    const target = name.toLowerCase();
-    const duplicate = this.products.some(
-      (item) => item.id !== excludeId && item.name.toLowerCase() === target,
-    );
-    if (duplicate) {
-      throw new Error(`A product named "${name}" already exists.`);
-    }
-  }
-
-  private todayIsoDate(): string {
-    return new Date().toISOString().slice(0, 10);
+  private mapDtoToProduct(dto: ApiProductDto): Product {
+    return {
+      id: dto.id,
+      name: dto.name,
+      slug: dto.slug,
+      categoryId: dto.categoryId,
+      categoryName: dto.categoryName,
+      shortDescription: dto.shortDescription,
+      detailedDescription: dto.detailedDescription,
+      status: dto.status,
+      specifications: (dto.specifications ?? []).map((spec) => ({
+        ...spec,
+        options: [...(spec.options ?? [])],
+      })),
+      images: (dto.images ?? []).map((img) => ({ ...img })),
+      documents: (dto.documents ?? []).map((doc) => ({ ...doc })),
+      createdAt: dto.createdAt ? dto.createdAt.slice(0, 10) : '',
+      updatedAt: dto.updatedAt ? dto.updatedAt.slice(0, 10) : '',
+    };
   }
 }

@@ -1,11 +1,11 @@
-<div class="products-page">
+<div class="products-page col-stack">
   <app-card variant="elevated">
-    <div class="products-header">
+    <div class="products-header row-between row-resp">
       <div>
         <span class="text-label text-accent">Catalog Management</span>
         <h1 class="text-h2 mt-1">Products</h1>
-        <p class="text-body-sm text-secondary m-0 products-subtitle">
-          Manage product listings, active category assignments, descriptions, and publication states.
+        <p class="text-body-sm text-secondary m-0">
+          Manage product listings, active category assignments, configurable specifications, and private media files.
         </p>
       </div>
 
@@ -16,22 +16,20 @@
       </div>
     </div>
 
-    <div class="products-summary" aria-label="Product counts">
+    <div class="products-summary flex-wrap" aria-label="Product summary">
       <div class="summary-chip">
-        <span class="text-caption text-muted">Total</span>
+        <span class="text-caption text-muted">Matching Total</span>
         <strong class="summary-value">{{ totalCount() }}</strong>
       </div>
       <div class="summary-chip">
-        <span class="text-caption text-muted">Published</span>
-        <strong class="summary-value">{{ publishedCount() }}</strong>
+        <span class="text-caption text-muted">Status</span>
+        <strong class="summary-value">{{ statusFilter() }}</strong>
       </div>
       <div class="summary-chip">
-        <span class="text-caption text-muted">Draft</span>
-        <strong class="summary-value">{{ draftCount() }}</strong>
-      </div>
-      <div class="summary-chip">
-        <span class="text-caption text-muted">Archived</span>
-        <strong class="summary-value">{{ archivedCount() }}</strong>
+        <span class="text-caption text-muted">Page</span>
+        <strong class="summary-value">
+          {{ totalPages() > 0 ? currentPage() + ' / ' + totalPages() : '0 / 0' }}
+        </strong>
       </div>
     </div>
   </app-card>
@@ -74,14 +72,14 @@
   }
 
   <app-card>
-    <div class="toolbar">
-      <div class="toolbar-inputs">
+    <div class="products-header row-between row-resp">
+      <div class="toolbar-inputs row-resp">
         <input
           id="product-search"
           type="search"
           class="form-control toolbar-search"
           aria-label="Search products"
-          placeholder="Search products by name, category, or summary..."
+          placeholder="Search products by name, slug, or summary..."
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
         />
@@ -100,7 +98,7 @@
         </select>
       </div>
 
-      <div class="toolbar-filters" role="group" aria-label="Filter products by status">
+      <div class="toolbar-filters flex-wrap" role="group" aria-label="Filter products by status">
         <button
           type="button"
           class="filter-pill"
@@ -147,7 +145,7 @@
     </app-card>
   } @else if (loadError(); as error) {
     <app-card>
-      <div class="error-state" role="alert">
+      <div class="error-state col-stack" role="alert">
         <span class="form-error">Load Error</span>
         <h2 class="text-h3 m-0">Unable to display products</h2>
         <p class="text-body-sm text-secondary m-0">{{ error }}</p>
@@ -156,7 +154,7 @@
         </app-button>
       </div>
     </app-card>
-  } @else if (products().length === 0) {
+  } @else if (products().length === 0 && !hasActiveFilters()) {
     <app-empty-state
       eyebrow="Empty Catalog"
       title="No products yet"
@@ -166,17 +164,15 @@
         Create Product
       </app-button>
     </app-empty-state>
-  } @else if (filteredProducts().length === 0) {
+  } @else if (products().length === 0) {
     <app-empty-state
       eyebrow="No Results"
       title="No matching products"
       description="No products match the current search, category, or status filter."
     >
-      @if (hasActiveFilters()) {
-        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
-          Reset Filters
-        </app-button>
-      }
+      <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
+        Reset Filters
+      </app-button>
     </app-empty-state>
   } @else {
     <app-card>
@@ -191,11 +187,14 @@
           </tr>
         </thead>
         <tbody>
-          @for (product of filteredProducts(); track product.id) {
+          @for (product of products(); track product.id) {
             <tr class="product-row">
               <td class="cell-name" data-label="Product">
                 <span class="product-name">{{ product.name }}</span>
-                <span class="text-caption text-muted product-summary">{{ product.shortDescription }}</span>
+                <span class="text-caption text-muted product-summary">
+                  /{{ product.slug }} &middot; {{ product.specifications.length }} specs &middot;
+                  {{ product.images.length + product.documents.length }} files
+                </span>
               </td>
               <td class="cell-category" data-label="Category">
                 <span class="text-body-sm">{{ product.categoryName }}</span>
@@ -209,7 +208,7 @@
                 <span class="text-caption text-muted">{{ product.updatedAt }}</span>
               </td>
               <td class="cell-actions" data-label="Actions">
-                <div class="row-actions">
+                <div class="row-actions flex-wrap">
                   <app-button
                     variant="secondary"
                     size="sm"
@@ -234,6 +233,42 @@
           }
         </tbody>
       </table>
+
+      <div class="pagination-bar row-between row-resp" aria-label="Product pagination">
+        <span class="text-body-sm text-muted">{{ pageRangeLabel() }}</span>
+
+        <div class="pagination-controls flex-wrap">
+          <label class="text-caption text-muted" for="product-page-size">Per page</label>
+          <select
+            id="product-page-size"
+            class="form-control page-size-select"
+            [value]="limit()"
+            (change)="onPageSizeChange($event)"
+          >
+            <option [value]="5">5</option>
+            <option [value]="10">10</option>
+            <option [value]="20">20</option>
+          </select>
+
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasPrevPage()"
+            (clicked)="goToPage(currentPage() - 1)"
+          >
+            Previous
+          </app-button>
+          <span class="text-body-sm">Page {{ currentPage() }} of {{ totalPages() || 1 }}</span>
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasNextPage()"
+            (clicked)="goToPage(currentPage() + 1)"
+          >
+            Next
+          </app-button>
+        </div>
+      </div>
     </app-card>
   }
 </div>
@@ -241,13 +276,13 @@
 @if (formModalOpen()) {
   <div class="modal-backdrop" (click)="closeFormModal()">
     <div
-      class="modal-panel"
+      class="modal-panel col-stack"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-modal-title"
       (click)="$event.stopPropagation()"
     >
-      <div class="modal-header">
+      <div class="modal-header row-between">
         <div>
           <span class="text-label text-accent">
             {{ editingProduct() ? 'Edit Product' : 'New Product' }}
@@ -267,13 +302,17 @@
         </button>
       </div>
 
+      @if (loadingDetails()) {
+        <app-loading [inline]="true" size="sm" label="Refreshing product details..." />
+      }
+
       @if (formError(); as error) {
         <div class="status-banner status-banner--error" role="alert">
           <span class="text-body-sm">{{ error }}</span>
         </div>
       }
 
-      <form class="product-form" [formGroup]="productForm" (ngSubmit)="submitProductForm()" novalidate>
+      <form class="product-form col-stack" [formGroup]="productForm" (ngSubmit)="submitProductForm()" novalidate>
         <app-form-field
           label="Product Name"
           forId="product-name"
@@ -312,6 +351,9 @@
             [attr.aria-invalid]="!!getCategoryError()"
           >
             <option value="">Select an active category</option>
+            @if (isEditingInactiveCategory() && editingProduct(); as editing) {
+              <option [value]="editing.categoryId">{{ editing.categoryName }} (Inactive)</option>
+            }
             @for (cat of activeCategories(); track cat.id) {
               <option [value]="cat.id">{{ cat.name }}</option>
             }
@@ -330,7 +372,7 @@
             class="form-control"
             rows="2"
             formControlName="shortDescription"
-            placeholder="Concise summary for product cards and listings..."
+            placeholder="Concise summary for product listings..."
             [class.is-invalid]="!!getShortDescriptionError()"
             [attr.aria-invalid]="!!getShortDescriptionError()"
           ></textarea>
@@ -346,9 +388,9 @@
           <textarea
             id="product-detailed-description"
             class="form-control"
-            rows="4"
+            rows="3"
             formControlName="detailedDescription"
-            placeholder="Full product overview, export specifications, and handling notes..."
+            placeholder="Full product overview and trade specifications..."
             [class.is-invalid]="!!getDetailedDescriptionError()"
             [attr.aria-invalid]="!!getDetailedDescriptionError()"
           ></textarea>
@@ -362,7 +404,201 @@
           </select>
         </app-form-field>
 
-        <div class="modal-actions">
+        <section class="panel col-stack" aria-label="Product specifications">
+          <div class="section-head row-between">
+            <div>
+              <span class="text-label text-accent">Configurable Fields</span>
+              <h3 class="text-h4 m-0">Product Specifications</h3>
+            </div>
+            <app-button variant="secondary" size="sm" (clicked)="addSpecificationRow()">
+              + Add Specification
+            </app-button>
+          </div>
+
+          @if (specificationsArray.length === 0) {
+            <p class="text-caption text-muted m-0">
+              No specifications configured yet. Add generic attribute fields (e.g., Moisture, Grade, Origin).
+            </p>
+          }
+
+          <div class="col-stack" formArrayName="specifications">
+            @for (specGroup of specificationsArray.controls; track $index) {
+              <div class="sub-item col-stack" [formGroupName]="$index">
+                <div class="spec-grid">
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="label"
+                    placeholder="Field label *"
+                    aria-label="Specification label"
+                  />
+                  <select
+                    class="form-control"
+                    formControlName="fieldType"
+                    aria-label="Specification type"
+                  >
+                    <option value="text">Text</option>
+                    <option value="number">Number</option>
+                    <option value="boolean">Yes / No</option>
+                    <option value="select">Select</option>
+                  </select>
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="unit"
+                    placeholder="Unit (e.g., %)"
+                    aria-label="Specification unit"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    class="form-control"
+                    formControlName="displayOrder"
+                    placeholder="Order"
+                    aria-label="Specification order"
+                  />
+                </div>
+
+                @if (specGroup.get('fieldType')?.value === 'select') {
+                  <input
+                    type="text"
+                    class="form-control"
+                    formControlName="optionsText"
+                    placeholder="Select options (comma-separated, e.g., Bold, Java)"
+                    aria-label="Specification options"
+                  />
+                }
+
+                <div class="flex-wrap">
+                  <input
+                    type="text"
+                    class="form-control spec-default-input"
+                    formControlName="valueText"
+                    placeholder="Optional default value"
+                    aria-label="Specification default value"
+                  />
+                  <label class="form-check">
+                    <input type="checkbox" class="form-check-input" formControlName="required" />
+                    <span>Required</span>
+                  </label>
+                  <app-button
+                    variant="text"
+                    size="sm"
+                    [ariaLabel]="'Remove specification ' + ($index + 1)"
+                    (clicked)="removeSpecificationRow($index)"
+                  >
+                    Remove
+                  </app-button>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="panel col-stack" aria-label="Product images and documents">
+          <div class="section-head row-between">
+            <div>
+              <span class="text-label text-accent">Private Media</span>
+              <h3 class="text-h4 m-0">Images &amp; Documents</h3>
+            </div>
+          </div>
+
+          @if (uploadError(); as err) {
+            <div class="status-banner status-banner--error" role="alert">
+              <span class="text-body-sm">{{ err }}</span>
+            </div>
+          }
+
+          <div class="upload-row row-resp">
+            <label class="upload-picker">
+              <span class="text-body-sm">
+                {{ uploadingImage() ? 'Uploading image...' : 'Upload Image (PNG/JPG/WEBP)' }}
+              </span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                [disabled]="uploadingImage()"
+                (change)="onMediaSelected($event, 'images')"
+              />
+            </label>
+
+            <label class="upload-picker">
+              <span class="text-body-sm">
+                {{ uploadingDocument() ? 'Uploading document...' : 'Upload Document (PDF/TXT)' }}
+              </span>
+              <input
+                type="file"
+                accept="application/pdf,text/plain,.pdf,.txt"
+                [disabled]="uploadingDocument()"
+                (change)="onMediaSelected($event, 'documents')"
+              />
+            </label>
+          </div>
+
+          @if (uploadedImages().length > 0) {
+            <div class="col-stack">
+              <span class="text-caption text-muted">Images ({{ uploadedImages().length }})</span>
+              @for (img of uploadedImages(); track img.fileId) {
+                <div class="media-item flex-wrap">
+                  <input
+                    type="text"
+                    class="form-control media-title-input"
+                    [value]="img.title"
+                    placeholder="Image title"
+                    aria-label="Image title"
+                    (input)="updateMediaTitle('images', $index, $event)"
+                  />
+                  <span class="text-caption text-muted">{{ formatBytes(img.sizeBytes) }}</span>
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    [loading]="loadingPreview()"
+                    (clicked)="openPrivateMedia(img)"
+                  >
+                    Preview
+                  </app-button>
+                  <app-button variant="text" size="sm" (clicked)="removeMedia('images', $index)">
+                    Remove
+                  </app-button>
+                </div>
+              }
+            </div>
+          }
+
+          @if (uploadedDocuments().length > 0) {
+            <div class="col-stack">
+              <span class="text-caption text-muted">
+                Documents ({{ uploadedDocuments().length }})
+              </span>
+              @for (doc of uploadedDocuments(); track doc.fileId) {
+                <div class="media-item flex-wrap">
+                  <input
+                    type="text"
+                    class="form-control media-title-input"
+                    [value]="doc.title"
+                    placeholder="Document title"
+                    aria-label="Document title"
+                    (input)="updateMediaTitle('documents', $index, $event)"
+                  />
+                  <span class="text-caption text-muted">{{ formatBytes(doc.sizeBytes) }}</span>
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    [loading]="loadingPreview()"
+                    (clicked)="openPrivateMedia(doc)"
+                  >
+                    View
+                  </app-button>
+                  <app-button variant="text" size="sm" (clicked)="removeMedia('documents', $index)">
+                    Remove
+                  </app-button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <div class="modal-actions flex-wrap">
           <app-button
             variant="secondary"
             size="sm"
@@ -380,16 +616,51 @@
   </div>
 }
 
+@if (previewMedia(); as preview) {
+  <div class="modal-backdrop" (click)="closePreview()">
+    <div
+      class="modal-panel modal-panel--compact col-stack"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="media-preview-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header row-between">
+        <h2 id="media-preview-title" class="text-h4 m-0">{{ preview.title }}</h2>
+        <button type="button" class="modal-close" aria-label="Close preview" (click)="closePreview()">
+          &times;
+        </button>
+      </div>
+      @if (preview.category === 'images') {
+        <img class="preview-image" [src]="preview.objectUrl" [alt]="preview.title" />
+      } @else {
+        <p class="text-body-sm text-secondary m-0">
+          Authenticated document ready ({{ preview.mimeType }}).
+        </p>
+        <a
+          class="btn btn--primary btn--sm"
+          [href]="preview.objectUrl"
+          [download]="preview.title"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open / Download Document
+        </a>
+      }
+    </div>
+  </div>
+}
+
 @if (pendingStatusChange(); as pending) {
   <div class="modal-backdrop" (click)="cancelStatusChange()">
     <div
-      class="modal-panel modal-panel--compact"
+      class="modal-panel modal-panel--compact col-stack"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-product-status-title"
       (click)="$event.stopPropagation()"
     >
-      <div class="modal-header">
+      <div class="modal-header row-between">
         <div>
           <span class="text-label text-accent">Confirm Status Change</span>
           <h2 id="confirm-product-status-title" class="text-h3 mt-1">
@@ -408,7 +679,7 @@
         }
       </p>
 
-      <div class="modal-actions">
+      <div class="modal-actions flex-wrap">
         <app-button
           variant="secondary"
           size="sm"

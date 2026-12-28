@@ -2,17 +2,22 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { routes } from '../../../app.routes';
 import { authTokenInterceptor } from '../../../core/interceptors/auth-token.interceptor';
 import { ApiProductCategoryDto } from '../../../models/product-category.model';
-import { PRODUCT_MOCK_DELAY_MS, ProductService } from '../../../services/product.service';
-import { AdminProductsComponent } from './admin-products.component';
+import { ApiProductDto } from '../../../models/product.model';
+import { AdminAuthService } from '../../../services/admin-auth.service';
+import {
+  AdminProductsComponent,
+  PRODUCT_SEARCH_DEBOUNCE_MS,
+} from './admin-products.component';
 
+const PRODUCTS_API = `${environment.apiBaseUrl}/admin/products`;
 const ACTIVE_CATEGORIES_URL = `${environment.apiBaseUrl}/admin/categories?page=1&limit=100&status=active`;
+const UPLOADS_API = `${environment.apiBaseUrl}/uploads`;
 
-const ACTIVE_CAT_1: ApiProductCategoryDto = {
+const ACTIVE_CAT: ApiProductCategoryDto = {
   id: '507f1f77bcf86cd799439011',
   name: 'Agricultural Commodities',
   slug: 'agricultural-commodities',
@@ -22,36 +27,69 @@ const ACTIVE_CAT_1: ApiProductCategoryDto = {
   updatedAt: '2026-12-20T00:00:00.000Z',
 };
 
-const ACTIVE_CAT_2: ApiProductCategoryDto = {
-  id: '507f1f77bcf86cd799439012',
-  name: 'Groundnuts',
-  slug: 'groundnuts',
-  description: 'Export-grade groundnuts.',
-  isActive: true,
-  createdAt: '2026-12-21T00:00:00.000Z',
-  updatedAt: '2026-12-21T00:00:00.000Z',
-};
-
 const INACTIVE_CAT: ApiProductCategoryDto = {
   id: '507f1f77bcf86cd799439099',
-  name: 'Inactive Legacy Category',
+  name: 'Inactive Legacy',
   slug: 'inactive-legacy',
-  description: 'Should be excluded from selection.',
+  description: 'Inactive category.',
   isActive: false,
   createdAt: '2026-12-10T00:00:00.000Z',
   updatedAt: '2026-12-10T00:00:00.000Z',
 };
 
-describe('AdminProductsComponent', () => {
+const SAMPLE_PRODUCT: ApiProductDto = {
+  id: '507f1f77bcf86cd799439101',
+  name: 'Groundnuts',
+  slug: 'groundnuts',
+  categoryId: ACTIVE_CAT.id,
+  categoryName: ACTIVE_CAT.name,
+  shortDescription: 'Export-grade raw and blanched groundnuts.',
+  detailedDescription:
+    'Cleaned, graded, and moisture-checked groundnut lots prepared for international export.',
+  status: 'published',
+  specifications: [
+    {
+      key: 'moisture_content',
+      label: 'Moisture Content',
+      fieldType: 'number',
+      unit: '%',
+      required: true,
+      displayOrder: 1,
+      options: [],
+      value: 7.5,
+    },
+  ],
+  images: [
+    {
+      fileId: '11111111-1111-4111-8111-111111111111.png',
+      category: 'images',
+      title: 'sample.png',
+      mimeType: 'image/png',
+      sizeBytes: 1024,
+      storedAt: '2026-12-28T10:00:00.000Z',
+      displayOrder: 0,
+    },
+  ],
+  documents: [],
+  createdAt: '2026-12-28T10:00:00.000Z',
+  updatedAt: '2026-12-28T10:00:00.000Z',
+};
+
+describe('AdminProductsComponent (API Integration)', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(async () => {
     sessionStorage.setItem(
       'examine_admin_session',
       JSON.stringify({
-        accessToken: 'a.b.c',
+        accessToken: 'header.payload.sig',
         expiresAtMs: Date.now() + 3600_000,
-        user: { id: '1', name: 'Root Admin', email: 'root@examine.example', role: 'super_admin' },
+        user: {
+          id: '507f1f77bcf86cd799439001',
+          name: 'Root Admin',
+          email: 'root@examine.example',
+          role: 'super_admin',
+        },
       }),
     );
 
@@ -61,7 +99,7 @@ describe('AdminProductsComponent', () => {
         provideRouter(routes),
         provideHttpClient(withInterceptors([authTokenInterceptor])),
         provideHttpClientTesting(),
-        { provide: PRODUCT_MOCK_DELAY_MS, useValue: 0 },
+        { provide: PRODUCT_SEARCH_DEBOUNCE_MS, useValue: 0 },
       ],
     }).compileComponents();
 
@@ -69,16 +107,18 @@ describe('AdminProductsComponent', () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
-    httpMock.verify();
-    sessionStorage.clear();
-    TestBed.resetTestingModule();
+    try {
+      httpMock.verify();
+    } finally {
+      sessionStorage.clear();
+      TestBed.resetTestingModule();
+    }
   });
 
-  function flushActiveCategories(categories: ApiProductCategoryDto[] = [ACTIVE_CAT_1, ACTIVE_CAT_2]): void {
+  function flushActiveCategories(categories: ApiProductCategoryDto[] = [ACTIVE_CAT]): void {
     const req = httpMock.expectOne(ACTIVE_CATEGORIES_URL);
     expect(req.request.method).toBe('GET');
-    expect(req.request.headers.get('Authorization')).toBe('Bearer a.b.c');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer header.payload.sig');
     req.flush({
       success: true,
       message: 'Product categories retrieved successfully',
@@ -96,47 +136,112 @@ describe('AdminProductsComponent', () => {
     });
   }
 
-  it('should show loading state initially, load active categories from API, and list mock products', async () => {
-    vi.useFakeTimers();
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [AdminProductsComponent],
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(withInterceptors([authTokenInterceptor])),
-        provideHttpClientTesting(),
-        { provide: PRODUCT_MOCK_DELAY_MS, useValue: 120 },
-      ],
-    }).compileComponents();
-    httpMock = TestBed.inject(HttpTestingController);
+  function flushProductsList(
+    products: ApiProductDto[],
+    meta: Partial<{
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+      hasNextPage: boolean;
+      hasPrevPage: boolean;
+      status: 'all' | 'draft' | 'published' | 'archived';
+      categoryId: string;
+      search: string;
+    }> = {},
+    expectedQuery = 'page=1&limit=10&status=all',
+  ): void {
+    const req = httpMock.expectOne(`${PRODUCTS_API}?${expectedQuery}`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer header.payload.sig');
 
+    const total = meta.total ?? products.length;
+    const limit = meta.limit ?? 10;
+    const totalPages = meta.totalPages ?? (total === 0 ? 0 : Math.ceil(total / limit));
+    const page = meta.page ?? 1;
+
+    req.flush({
+      success: true,
+      message: 'Products retrieved successfully',
+      data: { products },
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: meta.hasNextPage ?? page < totalPages,
+        hasPrevPage: meta.hasPrevPage ?? page > 1,
+        status: meta.status ?? 'all',
+        categoryId: meta.categoryId ?? '',
+        search: meta.search ?? '',
+      },
+    });
+  }
+
+  it('should load products and active-only categories from API and support search/filter/pagination', () => {
     const fixture = TestBed.createComponent(AdminProductsComponent);
     const el = fixture.nativeElement as HTMLElement;
-
     fixture.detectChanges();
+
     expect(el.querySelector('app-loading')).not.toBeNull();
-
-    flushActiveCategories([ACTIVE_CAT_1, ACTIVE_CAT_2, INACTIVE_CAT]);
-    await vi.advanceTimersByTimeAsync(120);
+    flushProductsList([SAMPLE_PRODUCT], { total: 12, totalPages: 2, hasNextPage: true });
+    flushActiveCategories([ACTIVE_CAT, INACTIVE_CAT]);
     fixture.detectChanges();
 
-    expect(el.querySelector('app-loading')).toBeNull();
-    expect(el.querySelectorAll('tr.product-row').length).toBe(3);
+    expect(el.querySelectorAll('tr.product-row').length).toBe(1);
+    expect(el.textContent).toContain('Groundnuts');
+    expect(el.textContent).toContain('1 specs');
+    expect(el.textContent).toContain('1 files');
 
-    const filterOptions = Array.from(
-      el.querySelectorAll('#product-category-filter option'),
-    ).map((opt) => opt.textContent?.trim());
-    expect(filterOptions).toEqual([
-      'All Categories',
-      'Agricultural Commodities',
-      'Groundnuts',
-    ]);
+    const filterOpts = Array.from(el.querySelectorAll('#product-category-filter option')).map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(filterOpts).toEqual(['All Categories', 'Agricultural Commodities']);
+
+    const nextBtn = Array.from(el.querySelectorAll('.pagination-controls button')).find((b) =>
+      b.textContent?.includes('Next'),
+    ) as HTMLButtonElement;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    flushProductsList(
+      [SAMPLE_PRODUCT],
+      { page: 2, total: 12, totalPages: 2, hasNextPage: false, hasPrevPage: true },
+      'page=2&limit=10&status=all',
+    );
+    fixture.detectChanges();
+
+    const catSelect = el.querySelector('#product-category-filter') as HTMLSelectElement;
+    catSelect.value = ACTIVE_CAT.id;
+    catSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    flushProductsList(
+      [SAMPLE_PRODUCT],
+      { page: 1, total: 1, totalPages: 1, categoryId: ACTIVE_CAT.id },
+      `page=1&limit=10&status=all&categoryId=${ACTIVE_CAT.id}`,
+    );
+    fixture.detectChanges();
+
+    const searchInput = el.querySelector('#product-search') as HTMLInputElement;
+    searchInput.value = 'none';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    flushProductsList(
+      [],
+      { page: 1, total: 0, totalPages: 0, categoryId: ACTIVE_CAT.id, search: 'none' },
+      `page=1&limit=10&status=all&search=none&categoryId=${ACTIVE_CAT.id}`,
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('app-empty-state')?.textContent).toContain('No matching products');
   });
 
-  it('should validate required fields and create a product using an active category', () => {
+  it('should validate required fields, configure specifications, upload media, and create product via POST', () => {
     const fixture = TestBed.createComponent(AdminProductsComponent);
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    flushProductsList([]);
     flushActiveCategories();
     fixture.detectChanges();
 
@@ -156,134 +261,154 @@ describe('AdminProductsComponent', () => {
       'Detailed description is required.',
     ]);
 
-    const nameInput = el.querySelector('#product-name') as HTMLInputElement;
+    (el.querySelector('#product-name') as HTMLInputElement).value = 'Groundnuts';
+    el.querySelector('#product-name')!.dispatchEvent(new Event('input'));
     const catSelect = el.querySelector('#product-category') as HTMLSelectElement;
-    const shortInput = el.querySelector('#product-short-description') as HTMLTextAreaElement;
-    const detailInput = el.querySelector('#product-detailed-description') as HTMLTextAreaElement;
-    const statusSelect = el.querySelector('#product-status') as HTMLSelectElement;
-
-    nameInput.value = 'Groundnuts';
-    nameInput.dispatchEvent(new Event('input'));
-    catSelect.value = ACTIVE_CAT_2.id;
+    catSelect.value = ACTIVE_CAT.id;
     catSelect.dispatchEvent(new Event('change'));
-    shortInput.value = 'Export-grade bold and Java groundnuts.';
-    shortInput.dispatchEvent(new Event('input'));
-    detailInput.value = 'Cleaned, graded, and moisture-checked groundnut lots prepared for international export.';
-    detailInput.dispatchEvent(new Event('input'));
-    statusSelect.value = 'published';
-    statusSelect.dispatchEvent(new Event('change'));
+    (el.querySelector('#product-short-description') as HTMLTextAreaElement).value =
+      'Export-grade raw and blanched groundnuts.';
+    el.querySelector('#product-short-description')!.dispatchEvent(new Event('input'));
+    (el.querySelector('#product-detailed-description') as HTMLTextAreaElement).value =
+      'Cleaned, graded, and moisture-checked groundnut lots prepared for international export.';
+    el.querySelector('#product-detailed-description')!.dispatchEvent(new Event('input'));
+
+    const addSpecBtn = Array.from(el.querySelectorAll('.section-head button')).find((b) =>
+      b.textContent?.includes('Add Specification'),
+    ) as HTMLButtonElement;
+    addSpecBtn.click();
     fixture.detectChanges();
+
+    (el.querySelector('input[aria-label="Specification label"]') as HTMLInputElement).value =
+      'Moisture Content';
+    el.querySelector('input[aria-label="Specification label"]')!.dispatchEvent(new Event('input'));
+    const specType = el.querySelector('select[aria-label="Specification type"]') as HTMLSelectElement;
+    specType.value = 'number';
+    specType.dispatchEvent(new Event('change'));
+    (el.querySelector('input[aria-label="Specification unit"]') as HTMLInputElement).value = '%';
+    el.querySelector('input[aria-label="Specification unit"]')!.dispatchEvent(new Event('input'));
+
+    const fileInputs = Array.from(
+      el.querySelectorAll('.upload-picker input[type="file"]'),
+    ) as HTMLInputElement[];
+    const imageFile = new File([new Uint8Array([137, 80, 78, 71])], 'bag.png', {
+      type: 'image/png',
+    });
+    Object.defineProperty(fileInputs[0], 'files', { value: [imageFile], configurable: true });
+    fileInputs[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const uploadImgReq = httpMock.expectOne(`${UPLOADS_API}/image`);
+    expect(uploadImgReq.request.method).toBe('POST');
+    uploadImgReq.flush({
+      success: true,
+      message: 'Image uploaded successfully',
+      data: {
+        fileId: '11111111-1111-4111-8111-111111111111.png',
+        category: 'images',
+        mimeType: 'image/png',
+        sizeBytes: 1024,
+        storedAt: '2026-12-28T10:00:00.000Z',
+      },
+    });
+    fixture.detectChanges();
+
+    const previewBtn = Array.from(el.querySelectorAll('.media-item button')).find((b) =>
+      b.textContent?.includes('Preview'),
+    ) as HTMLButtonElement;
+    const origCreateObjectUrl = URL.createObjectURL;
+    const origRevokeObjectUrl = URL.revokeObjectURL;
+    URL.createObjectURL = () => 'blob:mock-preview';
+    URL.revokeObjectURL = () => undefined;
+
+    previewBtn.click();
+    fixture.detectChanges();
+    const blobReq = httpMock.expectOne(
+      `${UPLOADS_API}/images/11111111-1111-4111-8111-111111111111.png`,
+    );
+    expect(blobReq.request.headers.get('Authorization')).toBe('Bearer header.payload.sig');
+    blobReq.flush(new Blob(['img'], { type: 'image/png' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.preview-image')).not.toBeNull();
+    (el.querySelector('button[aria-label="Close preview"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    URL.createObjectURL = origCreateObjectUrl;
+    URL.revokeObjectURL = origRevokeObjectUrl;
 
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
-    expect(el.querySelectorAll('tr.product-row').length).toBe(4);
+    const createReq = httpMock.expectOne(PRODUCTS_API);
+    expect(createReq.request.method).toBe('POST');
+    expect(createReq.request.body.specifications[0].label).toBe('Moisture Content');
+    expect(createReq.request.body.images.length).toBe(1);
+    createReq.flush(
+      {
+        success: true,
+        message: 'Product created successfully',
+        data: { product: SAMPLE_PRODUCT },
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+
+    flushProductsList([SAMPLE_PRODUCT]);
+    fixture.detectChanges();
+
     expect(el.querySelector('.status-banner--success')?.textContent).toContain(
       'Product "Groundnuts" created.',
     );
   });
 
-  it('should search, filter by category and status, and edit product descriptions', () => {
+  it('should refresh via GET /:id, update via PUT /:id, and change status via PATCH /:id/status', () => {
     const fixture = TestBed.createComponent(AdminProductsComponent);
     const el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    flushProductsList([SAMPLE_PRODUCT]);
     flushActiveCategories();
     fixture.detectChanges();
 
-    const editBtn = el.querySelector(
-      'button[aria-label="Edit Refined Grain Export Lot"]',
-    ) as HTMLButtonElement;
-    editBtn.click();
+    (el.querySelector('button[aria-label="Edit Groundnuts"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const shortInput = el.querySelector('#product-short-description') as HTMLTextAreaElement;
-    shortInput.value = 'Updated short export summary.';
-    shortInput.dispatchEvent(new Event('input'));
+    const detailReq = httpMock.expectOne(`${PRODUCTS_API}/${SAMPLE_PRODUCT.id}`);
+    expect(detailReq.request.method).toBe('GET');
+    detailReq.flush({
+      success: true,
+      message: 'Product retrieved successfully',
+      data: { product: SAMPLE_PRODUCT },
+    });
     fixture.detectChanges();
 
-    const form = el.querySelector('form.product-form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit'));
+    const shortDesc = el.querySelector('#product-short-description') as HTMLTextAreaElement;
+    shortDesc.value = 'Updated short groundnuts summary.';
+    shortDesc.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('form.product-form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const putReq = httpMock.expectOne(`${PRODUCTS_API}/${SAMPLE_PRODUCT.id}`);
+    expect(putReq.request.method).toBe('PUT');
+    const updatedProduct: ApiProductDto = {
+      ...SAMPLE_PRODUCT,
+      shortDescription: 'Updated short groundnuts summary.',
+    };
+    putReq.flush({
+      success: true,
+      message: 'Product updated successfully',
+      data: { product: updatedProduct },
+    });
+    fixture.detectChanges();
+    flushProductsList([updatedProduct]);
     fixture.detectChanges();
 
     expect(el.querySelector('.status-banner--success')?.textContent).toContain(
-      'Product "Refined Grain Export Lot" updated.',
+      'Product "Groundnuts" updated.',
     );
 
-    const searchInput = el.querySelector('#product-search') as HTMLInputElement;
-    searchInput.value = 'Grain';
-    searchInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(el.querySelectorAll('tr.product-row').length).toBe(1);
-
-    const catFilter = el.querySelector('#product-category-filter') as HTMLSelectElement;
-    catFilter.value = ACTIVE_CAT_1.id;
-    catFilter.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(el.querySelectorAll('tr.product-row').length).toBe(1);
-
-    const archivedPill = Array.from(el.querySelectorAll('.filter-pill')).find(
-      (btn) => btn.textContent?.trim() === 'Archived',
-    ) as HTMLButtonElement;
-    archivedPill.click();
-    fixture.detectChanges();
-
-    expect(el.querySelectorAll('tr.product-row').length).toBe(0);
-    expect(el.querySelector('app-empty-state')?.textContent).toContain('No matching products');
-
-    const resetBtn = el.querySelector('app-empty-state app-button button') as HTMLButtonElement;
-    resetBtn.click();
-    fixture.detectChanges();
-    expect(el.querySelectorAll('tr.product-row').length).toBe(3);
-  });
-
-  it('should confirm archiving/publishing status transitions and handle API/load errors', () => {
-    const fixture = TestBed.createComponent(AdminProductsComponent);
-    const el = fixture.nativeElement as HTMLElement;
-    const productService = TestBed.inject(ProductService);
-
-    vi.spyOn(productService, 'getProducts')
-      .mockReturnValueOnce(throwError(() => new Error('Simulated products load error.')))
-      .mockReturnValueOnce(
-        of([
-          {
-            id: 'prod-1',
-            name: 'Refined Grain Export Lot',
-            categoryId: ACTIVE_CAT_1.id,
-            categoryName: ACTIVE_CAT_1.name,
-            shortDescription: 'Export grain.',
-            detailedDescription: 'Detailed grain export description.',
-            status: 'published',
-            updatedAt: '2026-12-28',
-          },
-        ]),
-      );
-
-    fixture.detectChanges();
-
-    const failedCatReq = httpMock.expectOne(ACTIVE_CATEGORIES_URL);
-    failedCatReq.error(new ProgressEvent('error'));
-    fixture.detectChanges();
-
-    expect(el.textContent).toContain('Active categories could not be loaded');
-    expect(el.querySelector('.error-state')?.textContent).toContain('Simulated products load error.');
-
-    const retryCatBtn = Array.from(el.querySelectorAll('.banner-dismiss')).find((b) =>
-      b.textContent?.includes('Retry Categories'),
-    ) as HTMLButtonElement;
-    retryCatBtn.click();
-    flushActiveCategories();
-
-    const retryProductsBtn = el.querySelector('.error-state app-button button') as HTMLButtonElement;
-    retryProductsBtn.click();
-    fixture.detectChanges();
-
-    expect(el.querySelectorAll('tr.product-row').length).toBe(1);
-
-    const archiveBtn = el.querySelector(
-      'button[aria-label="Archive Refined Grain Export Lot"]',
-    ) as HTMLButtonElement;
-    archiveBtn.click();
+    (el.querySelector('button[aria-label="Archive Groundnuts"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const confirmBtn = Array.from(el.querySelectorAll('[role="alertdialog"] button')).find((b) =>
@@ -292,6 +417,47 @@ describe('AdminProductsComponent', () => {
     confirmBtn.click();
     fixture.detectChanges();
 
+    const patchReq = httpMock.expectOne(`${PRODUCTS_API}/${SAMPLE_PRODUCT.id}/status`);
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ status: 'archived' });
+    const archivedProduct: ApiProductDto = { ...updatedProduct, status: 'archived' };
+    patchReq.flush({
+      success: true,
+      message: 'Product status updated to archived',
+      data: { product: archivedProduct },
+    });
+    fixture.detectChanges();
+    flushProductsList([archivedProduct]);
+    fixture.detectChanges();
+
     expect(el.querySelector('.status-banner--success')?.textContent).toContain('Archived');
+  });
+
+  it('should handle network retry and 401 session expiry cleanly', () => {
+    const fixture = TestBed.createComponent(AdminProductsComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    const authService = TestBed.inject(AdminAuthService);
+    fixture.detectChanges();
+
+    const failedProducts = httpMock.expectOne(`${PRODUCTS_API}?page=1&limit=10&status=all`);
+    failedProducts.error(new ProgressEvent('error'));
+    const failedCats = httpMock.expectOne(ACTIVE_CATEGORIES_URL);
+    failedCats.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.error-state')?.textContent).toContain('Unable to reach the server');
+    expect(el.textContent).toContain('Active categories could not be loaded');
+
+    (el.querySelector('.error-state app-button button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const expiredReq = httpMock.expectOne(`${PRODUCTS_API}?page=1&limit=10&status=all`);
+    expiredReq.flush(
+      { success: false, error: { code: 'TOKEN_EXPIRED', message: 'Token expired' } },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    fixture.detectChanges();
+
+    expect(authService.isAuthenticated()).toBe(false);
   });
 });

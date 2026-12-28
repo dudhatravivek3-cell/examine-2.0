@@ -9,3 +9,12 @@ export type {
   ProductCategoryAttributes,
   ProductCategoryDocument,
 } from './product-category.model.js';
+export { PRODUCT_STATUSES, SPECIFICATION_FIELD_TYPES, Product } from './product.model.js';
+export type {
+  ProductAttributes,
+  ProductDocument,
+  ProductMediaAttributes,
+  ProductSpecificationAttributes,
+  ProductStatus,
+  SpecificationFieldType,
+} from './product.model.js';
