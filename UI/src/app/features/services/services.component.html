@@ -1,0 +1,171 @@
+<section class="section--dark services-hero">
+  <div class="container hero-stack">
+    <span class="text-label text-accent">Export &amp; Logistics Assistance</span>
+    <h1 class="text-h1 m-0">Structured Support for Your Export Shipments</h1>
+    <p class="text-body-lg hero-copy m-0">
+      EXAMINE assists Indian sellers who have overseas buyers with shipment coordination and
+      export assistance tailored to each transaction. Scope depends on commodity and shipment needs.
+    </p>
+    <div>
+      <app-button variant="bronze-outline" (clicked)="scrollToForm()">
+        Submit Shipment Requirements
+      </app-button>
+    </div>
+  </div>
+</section>
+
+<section class="section section--light">
+  <div class="container section-stack">
+    <div>
+      <span class="text-label text-accent">Areas of Assistance</span>
+      <h2 class="text-h2 mt-1">Export &amp; Logistics Services</h2>
+    </div>
+
+    <div class="grid grid--2">
+      @for (section of assistanceSections; track section.id) {
+        <app-card>
+          <span class="text-label text-accent">{{ section.eyebrow }}</span>
+          <h3 class="text-h4 mt-1">{{ section.title }}</h3>
+          <p class="text-body-sm text-secondary m-0">{{ section.description }}</p>
+        </app-card>
+      }
+    </div>
+  </div>
+</section>
+
+<section class="section section--white">
+  <div class="container section-stack">
+    <div>
+      <span class="text-label text-accent">Workflow</span>
+      <h2 class="text-h2 mt-1">How Assistance Works</h2>
+    </div>
+
+    <div class="grid grid--3">
+      @for (item of processSteps; track item.step) {
+        <app-card variant="elevated">
+          <span class="step-num">{{ item.step }}</span>
+          <h3 class="text-h4 mt-1">{{ item.title }}</h3>
+          <p class="text-body-sm text-secondary m-0">{{ item.description }}</p>
+        </app-card>
+      }
+    </div>
+  </div>
+</section>
+
+<section id="shipment-inquiry-form" class="section section--light">
+  <div class="container container--narrow section-stack">
+    <div>
+      <span class="text-label text-accent">Shipment Inquiry</span>
+      <h2 class="text-h2 mt-1">Submit Shipment Requirements</h2>
+      <p class="text-body-sm text-secondary m-0">
+        Share your shipment details below. Our team will review the scope and follow up directly.
+      </p>
+    </div>
+
+    <app-card variant="elevated">
+      @if (receipt(); as r) {
+        <div class="success-box" role="status">
+          <h3 class="text-h3 m-0">Shipment Inquiry Received</h3>
+          <p class="text-body m-0">
+            Reference: <strong>{{ r.referenceCode }}</strong>
+          </p>
+          <p class="text-body-sm text-secondary m-0">
+            We have recorded your inquiry for {{ r.productName }}. Please keep your reference code
+            for follow-up communication.
+          </p>
+          <app-button variant="secondary" size="sm" (clicked)="submitAnother()">
+            Submit Another Inquiry
+          </app-button>
+        </div>
+      } @else {
+        @if (errorMessage(); as err) {
+          <div class="error-box" role="alert">{{ err }}</div>
+        }
+
+        <form class="form-stack" [formGroup]="shipmentForm" (ngSubmit)="onSubmit()" novalidate>
+          <input
+            type="text"
+            class="hp-field"
+            formControlName="website"
+            tabindex="-1"
+            autocomplete="off"
+            aria-hidden="true"
+          />
+
+          <div class="grid grid--2">
+            <app-form-field label="Contact Person Name" forId="shp-contact" [required]="true" [errorText]="getError('contactName')">
+              <input id="shp-contact" type="text" class="form-control" formControlName="contactName" />
+            </app-form-field>
+            <app-form-field label="Company Name" forId="shp-company" [required]="true" [errorText]="getError('companyName')">
+              <input id="shp-company" type="text" class="form-control" formControlName="companyName" />
+            </app-form-field>
+            <app-form-field label="Email" forId="shp-email" [required]="true" [errorText]="getError('email')">
+              <input id="shp-email" type="email" class="form-control" formControlName="email" />
+            </app-form-field>
+            <app-form-field label="Phone / WhatsApp" forId="shp-phone" [required]="true" [errorText]="getError('phone')">
+              <input id="shp-phone" type="tel" class="form-control" formControlName="phone" />
+            </app-form-field>
+            <app-form-field label="Country" forId="shp-country" [required]="true" [errorText]="getError('country')">
+              <input id="shp-country" type="text" class="form-control" formControlName="country" />
+            </app-form-field>
+            <app-form-field label="Product / Commodity" forId="shp-product" [required]="true" [errorText]="getError('productName')">
+              <input id="shp-product" type="text" class="form-control" formControlName="productName" placeholder="e.g., Groundnuts" />
+            </app-form-field>
+            <app-form-field label="Shipment Quantity" forId="shp-qty" [required]="true" [errorText]="getError('quantity')">
+              <input id="shp-qty" type="number" min="0.01" step="0.01" class="form-control" formControlName="quantity" />
+            </app-form-field>
+            <app-form-field label="Quantity Unit" forId="shp-unit" [required]="true" [errorText]="getError('unit')">
+              <select id="shp-unit" class="form-control" formControlName="unit">
+                @for (u of quantityUnits; track u) {
+                  <option [value]="u">{{ u }}</option>
+                }
+              </select>
+            </app-form-field>
+            <app-form-field label="Origin / Loading Location" forId="shp-origin" [required]="true" [errorText]="getError('origin')">
+              <input id="shp-origin" type="text" class="form-control" formControlName="origin" placeholder="e.g., Mundra Port, Gujarat" />
+            </app-form-field>
+            <app-form-field label="Destination" forId="shp-destination" [required]="true" [errorText]="getError('destination')">
+              <input id="shp-destination" type="text" class="form-control" formControlName="destination" placeholder="e.g., Rotterdam, Netherlands" />
+            </app-form-field>
+            <app-form-field label="Expected Shipment Date (Optional)" forId="shp-date">
+              <input id="shp-date" type="date" class="form-control" formControlName="expectedShipmentDate" />
+            </app-form-field>
+          </div>
+
+          <div class="services-group" role="group" aria-label="Required services">
+            <span class="form-label">Required Services / Assistance</span>
+            <div class="checks-grid">
+              @for (opt of assistanceOptions; track opt) {
+                <label class="form-check">
+                  <input
+                    type="checkbox"
+                    class="form-check-input"
+                    [checked]="isServiceSelected(opt)"
+                    (change)="toggleService(opt)"
+                  />
+                  <span class="text-body-sm">{{ opt }}</span>
+                </label>
+              }
+            </div>
+          </div>
+
+          <app-form-field label="Additional Requirements" forId="shp-notes">
+            <textarea
+              id="shp-notes"
+              class="form-control"
+              rows="3"
+              formControlName="additionalRequirements"
+              placeholder="Packaging preferences, buyer documentation notes, or special handling details..."
+            ></textarea>
+          </app-form-field>
+
+          <div>
+            <app-button type="submit" variant="primary" [loading]="submitting()">
+              Submit Shipment Inquiry
+            </app-button>
+          </div>
+        </form>
+      }
+    </app-card>
+  </div>
+</section>

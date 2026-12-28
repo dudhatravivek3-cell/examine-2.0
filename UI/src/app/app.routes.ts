@@ -62,6 +62,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'export-inquiries',
+        title: 'EXAMINE V2 — Export Inquiries',
+        loadComponent: () =>
+          import('./features/admin/export-inquiries/admin-export-inquiries.component').then(
+            (m) => m.AdminExportInquiriesComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },

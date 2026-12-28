@@ -29,3 +29,9 @@ export type {
   ProductInquiryAttributes,
   ProductInquiryDocument,
 } from './product-inquiry.model.js';
+export { SHIPMENT_INQUIRY_STATUSES, ShipmentInquiry } from './shipment-inquiry.model.js';
+export type {
+  ShipmentInquiryAttributes,
+  ShipmentInquiryDocument,
+  ShipmentInquiryStatus,
+} from './shipment-inquiry.model.js';

@@ -4,6 +4,7 @@ import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
 import { publicInquiryRoutes } from './public-inquiry.routes.js';
 import { publicProductRoutes } from './public-product.routes.js';
+import { publicShipmentInquiryRoutes } from './public-shipment-inquiry.routes.js';
 import { uploadRoutes } from './upload.routes.js';
 
 const apiRouter = Router();
@@ -14,5 +15,6 @@ apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/uploads', uploadRoutes);
 apiRouter.use('/products', publicProductRoutes);
 apiRouter.use('/inquiries', publicInquiryRoutes);
+apiRouter.use('/export-inquiries', publicShipmentInquiryRoutes);
 
 export { apiRouter };

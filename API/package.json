@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "bootstrap:admin": "tsx src/scripts/bootstrap-super-admin.ts",
     "bootstrap:admin:prod": "node dist/scripts/bootstrap-super-admin.js",
-    "test": "npm run build && node --test --test-concurrency=1 dist/app.test.js dist/database.test.js dist/validation.test.js dist/auth.test.js dist/upload.test.js dist/bootstrap.test.js dist/product-category.test.js dist/product.test.js dist/inventory.test.js dist/inquiry.test.js"
+    "test": "npm run build && node --test --test-concurrency=1 dist/app.test.js dist/database.test.js dist/validation.test.js dist/auth.test.js dist/upload.test.js dist/bootstrap.test.js dist/product-category.test.js dist/product.test.js dist/inventory.test.js dist/inquiry.test.js dist/shipment-inquiry.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

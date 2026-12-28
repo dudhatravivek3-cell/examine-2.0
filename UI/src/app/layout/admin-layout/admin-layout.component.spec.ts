@@ -41,6 +41,7 @@ describe('AdminLayoutComponent', () => {
       'Products',
       'Inventory',
       'Inquiries',
+      'Export Inquiries',
     ]);
     expect(el.querySelector('.admin-name')?.textContent?.trim()).toBe('Root Admin');
     expect(el.querySelector('.topbar-right app-badge')?.textContent?.trim()).toBe('super_admin');
