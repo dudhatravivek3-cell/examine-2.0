@@ -32,7 +32,10 @@ describe('AdminLayoutComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     const authService = TestBed.inject(AdminAuthService);
 
-    expect(el.querySelector('.sidebar-link')?.textContent?.trim()).toBe('Dashboard');
+    const navLinks = Array.from(el.querySelectorAll('.sidebar-link')).map((link) =>
+      link.textContent?.trim(),
+    );
+    expect(navLinks).toEqual(['Dashboard', 'Product Categories']);
     expect(el.querySelector('.admin-name')?.textContent?.trim()).toBe('Root Admin');
     expect(el.querySelector('.topbar-right app-badge')?.textContent?.trim()).toBe('super_admin');
     expect(authService.isAuthenticated()).toBe(true);

@@ -30,6 +30,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'categories',
+        title: 'EXAMINE V2 — Product Categories',
+        loadComponent: () =>
+          import('./features/admin/categories/admin-categories.component').then(
+            (m) => m.AdminCategoriesComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },

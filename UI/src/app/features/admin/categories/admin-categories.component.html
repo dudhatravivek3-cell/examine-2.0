@@ -1,0 +1,351 @@
+<div class="categories-page">
+  <app-card variant="elevated">
+    <div class="categories-header">
+      <div class="categories-heading">
+        <span class="text-label text-accent">Catalog Structure</span>
+        <h1 class="text-h2 mt-1">Product Categories</h1>
+        <p class="text-body-sm text-secondary categories-subtitle">
+          Manage product classifications, descriptions, and active visibility for the trade catalog.
+        </p>
+      </div>
+
+      <div class="categories-header-actions">
+        <app-button variant="primary" (clicked)="openCreateModal()">
+          + Add Category
+        </app-button>
+      </div>
+    </div>
+
+    <div class="categories-summary" aria-label="Category counts">
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Total</span>
+        <strong class="summary-value">{{ totalCount() }}</strong>
+      </div>
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Active</span>
+        <strong class="summary-value text-success">{{ activeCount() }}</strong>
+      </div>
+      <div class="summary-chip">
+        <span class="text-caption text-muted">Inactive</span>
+        <strong class="summary-value text-muted">{{ inactiveCount() }}</strong>
+      </div>
+    </div>
+  </app-card>
+
+  @if (confirmationMessage(); as message) {
+    <div class="status-banner status-banner--success" role="status" aria-live="polite">
+      <span class="text-body-sm">{{ message }}</span>
+      <button
+        type="button"
+        class="banner-dismiss"
+        aria-label="Dismiss confirmation message"
+        (click)="dismissConfirmation()"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  @if (actionError(); as error) {
+    <div class="status-banner status-banner--error" role="alert">
+      <span class="text-body-sm">{{ error }}</span>
+      <button
+        type="button"
+        class="banner-dismiss"
+        aria-label="Dismiss error message"
+        (click)="dismissActionError()"
+      >
+        Dismiss
+      </button>
+    </div>
+  }
+
+  <app-card>
+    <div class="toolbar">
+      <div class="toolbar-search">
+        <input
+          id="category-search"
+          type="search"
+          class="form-control"
+          aria-label="Search product categories"
+          placeholder="Search by category name or description..."
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+      </div>
+
+      <div class="toolbar-filters" role="group" aria-label="Filter categories by status">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'all'"
+          [attr.aria-pressed]="statusFilter() === 'all'"
+          (click)="setStatusFilter('all')"
+        >
+          All ({{ totalCount() }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'active'"
+          [attr.aria-pressed]="statusFilter() === 'active'"
+          (click)="setStatusFilter('active')"
+        >
+          Active ({{ activeCount() }})
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.is-selected]="statusFilter() === 'inactive'"
+          [attr.aria-pressed]="statusFilter() === 'inactive'"
+          (click)="setStatusFilter('inactive')"
+        >
+          Inactive ({{ inactiveCount() }})
+        </button>
+      </div>
+    </div>
+  </app-card>
+
+  @if (loading()) {
+    <app-card>
+      <app-loading label="Loading product categories..." />
+    </app-card>
+  } @else if (loadError(); as error) {
+    <app-card>
+      <div class="error-state" role="alert">
+        <span class="text-label text-error">Load Error</span>
+        <h2 class="text-h3 m-0">Unable to display product categories</h2>
+        <p class="text-body-sm text-secondary m-0">{{ error }}</p>
+        <div class="error-state-actions">
+          <app-button variant="secondary" size="sm" (clicked)="loadCategories()">
+            Retry
+          </app-button>
+        </div>
+      </div>
+    </app-card>
+  } @else if (categories().length === 0) {
+    <app-empty-state
+      eyebrow="Empty Catalog"
+      title="No product categories yet"
+      description="Create your first product category to structure your commodity and export portfolio."
+    >
+      <app-button variant="primary" size="sm" (clicked)="openCreateModal()">
+        Create Category
+      </app-button>
+    </app-empty-state>
+  } @else if (filteredCategories().length === 0) {
+    <app-empty-state
+      eyebrow="No Results"
+      title="No matching categories"
+      description="No categories match the current search query or status filter."
+    >
+      @if (hasActiveFilters()) {
+        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
+          Reset Filters
+        </app-button>
+      }
+    </app-empty-state>
+  } @else {
+    <app-card>
+        <table class="category-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col">Description</th>
+              <th scope="col">Status</th>
+              <th scope="col">Updated</th>
+              <th scope="col" class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (category of filteredCategories(); track category.id) {
+              <tr class="category-row">
+                <td class="cell-name" data-label="Category">
+                  <span class="category-name">{{ category.name }}</span>
+                </td>
+                <td class="cell-description" data-label="Description">
+                  <p class="text-body-sm text-secondary m-0">{{ category.description }}</p>
+                </td>
+                <td class="cell-status" data-label="Status">
+                  <app-badge [variant]="category.status === 'active' ? 'success' : 'neutral'">
+                    {{ category.status === 'active' ? 'Active' : 'Inactive' }}
+                  </app-badge>
+                </td>
+                <td class="cell-updated" data-label="Updated">
+                  <span class="text-caption text-muted">{{ category.updatedAt }}</span>
+                </td>
+                <td class="cell-actions" data-label="Actions">
+                  <div class="row-actions">
+                    <app-button
+                      variant="secondary"
+                      size="sm"
+                      [ariaLabel]="'Edit ' + category.name"
+                      (clicked)="openEditModal(category)"
+                    >
+                      Edit
+                    </app-button>
+                    <app-button
+                      [variant]="category.status === 'active' ? 'bronze-outline' : 'primary'"
+                      size="sm"
+                      [ariaLabel]="
+                        (category.status === 'active' ? 'Deactivate ' : 'Activate ') + category.name
+                      "
+                      (clicked)="requestStatusChange(category)"
+                    >
+                      {{ category.status === 'active' ? 'Deactivate' : 'Activate' }}
+                    </app-button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+    </app-card>
+  }
+</div>
+
+@if (formModalOpen()) {
+  <div class="modal-backdrop" (click)="closeFormModal()">
+    <div
+      class="modal-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="category-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="text-label text-accent">
+            {{ editingCategory() ? 'Edit Category' : 'New Category' }}
+          </span>
+          <h2 id="category-modal-title" class="text-h3 mt-1">
+            {{ editingCategory() ? 'Update Product Category' : 'Create Product Category' }}
+          </h2>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          aria-label="Close category form"
+          [disabled]="saving()"
+          (click)="closeFormModal()"
+        >
+          &times;
+        </button>
+      </div>
+
+      @if (formError(); as error) {
+        <div class="status-banner status-banner--error" role="alert">
+          <span class="text-body-sm">{{ error }}</span>
+        </div>
+      }
+
+      <form class="category-form" [formGroup]="categoryForm" (ngSubmit)="submitCategoryForm()" novalidate>
+        <app-form-field
+          label="Category Name"
+          forId="category-name"
+          [required]="true"
+          [errorText]="getNameError()"
+        >
+          <input
+            id="category-name"
+            type="text"
+            class="form-control"
+            formControlName="name"
+            placeholder="e.g., Agricultural Commodities"
+            [class.is-invalid]="!!getNameError()"
+            [attr.aria-invalid]="!!getNameError()"
+          />
+        </app-form-field>
+
+        <app-form-field
+          label="Description"
+          forId="category-description"
+          [required]="true"
+          [helpText]="getDescriptionHelpText()"
+          [errorText]="getDescriptionError()"
+        >
+          <textarea
+            id="category-description"
+            class="form-control"
+            rows="3"
+            formControlName="description"
+            placeholder="Describe the products and trade scope covered by this category..."
+            [class.is-invalid]="!!getDescriptionError()"
+            [attr.aria-invalid]="!!getDescriptionError()"
+          ></textarea>
+        </app-form-field>
+
+        <app-form-field label="Status" forId="category-status" [required]="true">
+          <select id="category-status" class="form-control" formControlName="status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </app-form-field>
+
+        <div class="modal-actions">
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="saving()"
+            (clicked)="closeFormModal()"
+          >
+            Cancel
+          </app-button>
+          <app-button type="submit" variant="primary" size="sm" [loading]="saving()">
+            {{ editingCategory() ? 'Save Changes' : 'Create Category' }}
+          </app-button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (pendingStatusChange(); as pending) {
+  <div class="modal-backdrop" (click)="cancelStatusChange()">
+    <div
+      class="modal-panel modal-panel--compact"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-status-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="text-label text-accent">Confirm Status Change</span>
+          <h2 id="confirm-status-title" class="text-h3 mt-1">
+            {{ pending.nextStatus === 'active' ? 'Activate Category' : 'Deactivate Category' }}
+          </h2>
+        </div>
+      </div>
+
+      <p class="text-body-sm text-secondary m-0">
+        @if (pending.nextStatus === 'inactive') {
+          Deactivating <strong>{{ pending.category.name }}</strong> will mark it as inactive across
+          catalog management views. You can reactivate it at any time.
+        } @else {
+          Activating <strong>{{ pending.category.name }}</strong> will make this category active
+          again across catalog management views.
+        }
+      </p>
+
+      <div class="modal-actions">
+        <app-button
+          variant="secondary"
+          size="sm"
+          [disabled]="toggling()"
+          (clicked)="cancelStatusChange()"
+        >
+          Cancel
+        </app-button>
+        <app-button
+          [variant]="pending.nextStatus === 'inactive' ? 'bronze-outline' : 'primary'"
+          size="sm"
+          [loading]="toggling()"
+          (clicked)="confirmStatusChange()"
+        >
+          {{ pending.nextStatus === 'active' ? 'Confirm Activate' : 'Confirm Deactivate' }}
+        </app-button>
+      </div>
+    </div>
+  </div>
+}
