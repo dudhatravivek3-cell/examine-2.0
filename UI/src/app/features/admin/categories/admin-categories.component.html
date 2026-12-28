@@ -4,7 +4,7 @@
       <div class="categories-heading">
         <span class="text-label text-accent">Catalog Structure</span>
         <h1 class="text-h2 mt-1">Product Categories</h1>
-        <p class="text-body-sm text-secondary categories-subtitle">
+        <p class="text-body-sm text-secondary m-0 categories-subtitle">
           Manage product classifications, descriptions, and active visibility for the trade catalog.
         </p>
       </div>
@@ -16,18 +16,18 @@
       </div>
     </div>
 
-    <div class="categories-summary" aria-label="Category counts">
+    <div class="categories-summary" aria-label="Category summary">
       <div class="summary-chip">
-        <span class="text-caption text-muted">Total</span>
+        <span class="text-caption text-muted">Matching Total</span>
         <strong class="summary-value">{{ totalCount() }}</strong>
       </div>
       <div class="summary-chip">
-        <span class="text-caption text-muted">Active</span>
-        <strong class="summary-value text-success">{{ activeCount() }}</strong>
+        <span class="text-caption text-muted">Filter</span>
+        <strong class="summary-value">{{ statusFilter() }}</strong>
       </div>
       <div class="summary-chip">
-        <span class="text-caption text-muted">Inactive</span>
-        <strong class="summary-value text-muted">{{ inactiveCount() }}</strong>
+        <span class="text-caption text-muted">Page</span>
+        <strong class="summary-value">{{ totalPages() > 0 ? currentPage() + ' / ' + totalPages() : '0 / 0' }}</strong>
       </div>
     </div>
   </app-card>
@@ -68,7 +68,7 @@
           type="search"
           class="form-control"
           aria-label="Search product categories"
-          placeholder="Search by category name or description..."
+          placeholder="Search by category name, slug, or description..."
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
         />
@@ -82,7 +82,7 @@
           [attr.aria-pressed]="statusFilter() === 'all'"
           (click)="setStatusFilter('all')"
         >
-          All ({{ totalCount() }})
+          All
         </button>
         <button
           type="button"
@@ -91,7 +91,7 @@
           [attr.aria-pressed]="statusFilter() === 'active'"
           (click)="setStatusFilter('active')"
         >
-          Active ({{ activeCount() }})
+          Active
         </button>
         <button
           type="button"
@@ -100,7 +100,7 @@
           [attr.aria-pressed]="statusFilter() === 'inactive'"
           (click)="setStatusFilter('inactive')"
         >
-          Inactive ({{ inactiveCount() }})
+          Inactive
         </button>
       </div>
     </div>
@@ -113,7 +113,7 @@
   } @else if (loadError(); as error) {
     <app-card>
       <div class="error-state" role="alert">
-        <span class="text-label text-error">Load Error</span>
+        <span class="form-error">Load Error</span>
         <h2 class="text-h3 m-0">Unable to display product categories</h2>
         <p class="text-body-sm text-secondary m-0">{{ error }}</p>
         <div class="error-state-actions">
@@ -123,7 +123,7 @@
         </div>
       </div>
     </app-card>
-  } @else if (categories().length === 0) {
+  } @else if (categories().length === 0 && !hasActiveFilters()) {
     <app-empty-state
       eyebrow="Empty Catalog"
       title="No product categories yet"
@@ -133,73 +133,110 @@
         Create Category
       </app-button>
     </app-empty-state>
-  } @else if (filteredCategories().length === 0) {
+  } @else if (categories().length === 0) {
     <app-empty-state
       eyebrow="No Results"
       title="No matching categories"
       description="No categories match the current search query or status filter."
     >
-      @if (hasActiveFilters()) {
-        <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
-          Reset Filters
-        </app-button>
-      }
+      <app-button variant="secondary" size="sm" (clicked)="resetFilters()">
+        Reset Filters
+      </app-button>
     </app-empty-state>
   } @else {
     <app-card>
-        <table class="category-table">
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col">Description</th>
-              <th scope="col">Status</th>
-              <th scope="col">Updated</th>
-              <th scope="col" class="col-actions">Actions</th>
+      <table class="category-table">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col">Description</th>
+            <th scope="col">Status</th>
+            <th scope="col">Updated</th>
+            <th scope="col" class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (category of categories(); track category.id) {
+            <tr class="category-row">
+              <td class="cell-name" data-label="Category">
+                <span class="category-name">{{ category.name }}</span>
+                <span class="text-caption text-muted category-slug">/{{ category.slug }}</span>
+              </td>
+              <td class="cell-description" data-label="Description">
+                <p class="text-body-sm text-secondary m-0">{{ category.description }}</p>
+              </td>
+              <td class="cell-status" data-label="Status">
+                <app-badge [variant]="category.status === 'active' ? 'success' : 'neutral'">
+                  {{ category.status === 'active' ? 'Active' : 'Inactive' }}
+                </app-badge>
+              </td>
+              <td class="cell-updated" data-label="Updated">
+                <span class="text-caption text-muted">{{ category.updatedAt }}</span>
+              </td>
+              <td class="cell-actions" data-label="Actions">
+                <div class="row-actions">
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    [ariaLabel]="'Edit ' + category.name"
+                    (clicked)="openEditModal(category)"
+                  >
+                    Edit
+                  </app-button>
+                  <app-button
+                    [variant]="category.status === 'active' ? 'bronze-outline' : 'primary'"
+                    size="sm"
+                    [ariaLabel]="
+                      (category.status === 'active' ? 'Deactivate ' : 'Activate ') + category.name
+                    "
+                    (clicked)="requestStatusChange(category)"
+                  >
+                    {{ category.status === 'active' ? 'Deactivate' : 'Activate' }}
+                  </app-button>
+                </div>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            @for (category of filteredCategories(); track category.id) {
-              <tr class="category-row">
-                <td class="cell-name" data-label="Category">
-                  <span class="category-name">{{ category.name }}</span>
-                </td>
-                <td class="cell-description" data-label="Description">
-                  <p class="text-body-sm text-secondary m-0">{{ category.description }}</p>
-                </td>
-                <td class="cell-status" data-label="Status">
-                  <app-badge [variant]="category.status === 'active' ? 'success' : 'neutral'">
-                    {{ category.status === 'active' ? 'Active' : 'Inactive' }}
-                  </app-badge>
-                </td>
-                <td class="cell-updated" data-label="Updated">
-                  <span class="text-caption text-muted">{{ category.updatedAt }}</span>
-                </td>
-                <td class="cell-actions" data-label="Actions">
-                  <div class="row-actions">
-                    <app-button
-                      variant="secondary"
-                      size="sm"
-                      [ariaLabel]="'Edit ' + category.name"
-                      (clicked)="openEditModal(category)"
-                    >
-                      Edit
-                    </app-button>
-                    <app-button
-                      [variant]="category.status === 'active' ? 'bronze-outline' : 'primary'"
-                      size="sm"
-                      [ariaLabel]="
-                        (category.status === 'active' ? 'Deactivate ' : 'Activate ') + category.name
-                      "
-                      (clicked)="requestStatusChange(category)"
-                    >
-                      {{ category.status === 'active' ? 'Deactivate' : 'Activate' }}
-                    </app-button>
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+          }
+        </tbody>
+      </table>
+
+      <div class="pagination-bar" aria-label="Category pagination">
+        <span class="text-body-sm text-muted">{{ pageRangeLabel() }}</span>
+
+        <div class="pagination-controls">
+          <label class="text-caption text-muted" for="category-page-size">Per page</label>
+          <select
+            id="category-page-size"
+            class="form-control page-size-select"
+            [value]="limit()"
+            (change)="onPageSizeChange($event)"
+          >
+            <option [value]="5">5</option>
+            <option [value]="10">10</option>
+            <option [value]="20">20</option>
+          </select>
+
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasPrevPage()"
+            (clicked)="goToPage(currentPage() - 1)"
+          >
+            Previous
+          </app-button>
+          <span class="text-body-sm page-indicator">
+            Page {{ currentPage() }} of {{ totalPages() || 1 }}
+          </span>
+          <app-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!hasNextPage()"
+            (clicked)="goToPage(currentPage() + 1)"
+          >
+            Next
+          </app-button>
+        </div>
+      </div>
     </app-card>
   }
 </div>
@@ -232,6 +269,10 @@
           &times;
         </button>
       </div>
+
+      @if (loadingDetails()) {
+        <app-loading [inline]="true" size="sm" label="Refreshing category details..." />
+      }
 
       @if (formError(); as error) {
         <div class="status-banner status-banner--error" role="alert">

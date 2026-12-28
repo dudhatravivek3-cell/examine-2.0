@@ -1,85 +1,193 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { environment } from '../../../../environments/environment';
+import { routes } from '../../../app.routes';
+import { authTokenInterceptor } from '../../../core/interceptors/auth-token.interceptor';
+import { ApiProductCategoryDto } from '../../../models/product-category.model';
+import { AdminAuthService } from '../../../services/admin-auth.service';
 import {
-  CATEGORY_MOCK_DELAY_MS,
-  ProductCategoryService,
-} from '../../../services/product-category.service';
-import { AdminCategoriesComponent } from './admin-categories.component';
+  AdminCategoriesComponent,
+  CATEGORY_SEARCH_DEBOUNCE_MS,
+} from './admin-categories.component';
 
-describe('AdminCategoriesComponent', () => {
-  const setup = async (delayMs = 0) => {
+const CATEGORIES_API = `${environment.apiBaseUrl}/admin/categories`;
+
+const SAMPLE_DTO: ApiProductCategoryDto = {
+  id: '507f1f77bcf86cd799439011',
+  name: 'Groundnuts',
+  slug: 'groundnuts',
+  description: 'Export-grade raw and blanched groundnuts.',
+  isActive: true,
+  createdAt: '2026-12-28T10:00:00.000Z',
+  updatedAt: '2026-12-28T10:00:00.000Z',
+};
+
+const INACTIVE_DTO: ApiProductCategoryDto = {
+  id: '507f1f77bcf86cd799439012',
+  name: 'Industrial Minerals',
+  slug: 'industrial-minerals',
+  description: 'Processed bulk industrial minerals.',
+  isActive: false,
+  createdAt: '2026-12-27T10:00:00.000Z',
+  updatedAt: '2026-12-27T10:00:00.000Z',
+};
+
+describe('AdminCategoriesComponent (API Integration)', () => {
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    sessionStorage.setItem(
+      'examine_admin_session',
+      JSON.stringify({
+        accessToken: 'header.payload.signature',
+        expiresAtMs: Date.now() + 3600_000,
+        user: {
+          id: '507f1f77bcf86cd799439001',
+          name: 'Root Admin',
+          email: 'root@examine.example',
+          role: 'super_admin',
+        },
+      }),
+    );
+
     await TestBed.configureTestingModule({
       imports: [AdminCategoriesComponent],
-      providers: [{ provide: CATEGORY_MOCK_DELAY_MS, useValue: delayMs }],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors([authTokenInterceptor])),
+        provideHttpClientTesting(),
+        { provide: CATEGORY_SEARCH_DEBOUNCE_MS, useValue: 0 },
+      ],
     }).compileComponents();
 
-    const fixture = TestBed.createComponent(AdminCategoriesComponent);
-    return {
-      fixture,
-      el: fixture.nativeElement as HTMLElement,
-      service: TestBed.inject(ProductCategoryService),
-    };
-  };
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
   afterEach(() => {
-    vi.useRealTimers();
+    httpMock.verify();
+    sessionStorage.clear();
     TestBed.resetTestingModule();
   });
 
-  it('should show loading state initially and then render mock categories', async () => {
-    vi.useFakeTimers();
-    const { fixture, el } = await setup(150);
+  function flushList(
+    categories: ApiProductCategoryDto[],
+    meta: Partial<{
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+      hasNextPage: boolean;
+      hasPrevPage: boolean;
+      status: 'all' | 'active' | 'inactive';
+      search: string;
+    }> = {},
+    expectedQuery = 'page=1&limit=10&status=all',
+  ): void {
+    const req = httpMock.expectOne(`${CATEGORIES_API}?${expectedQuery}`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer header.payload.signature');
+
+    const total = meta.total ?? categories.length;
+    const limit = meta.limit ?? 10;
+    const totalPages = meta.totalPages ?? (total === 0 ? 0 : Math.ceil(total / limit));
+    const page = meta.page ?? 1;
+
+    req.flush({
+      success: true,
+      message: 'Product categories retrieved successfully',
+      data: { categories },
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: meta.hasNextPage ?? page < totalPages,
+        hasPrevPage: meta.hasPrevPage ?? page > 1,
+        status: meta.status ?? 'all',
+        search: meta.search ?? '',
+      },
+    });
+  }
+
+  it('should show loading state, send authenticated GET request, and render database categories', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
 
     fixture.detectChanges();
     expect(el.querySelector('app-loading')).not.toBeNull();
-    expect(el.querySelectorAll('tr.category-row').length).toBe(0);
 
-    await vi.advanceTimersByTimeAsync(150);
+    flushList([SAMPLE_DTO, INACTIVE_DTO]);
     fixture.detectChanges();
 
     expect(el.querySelector('app-loading')).toBeNull();
-    expect(el.querySelectorAll('tr.category-row').length).toBe(5);
-    expect(el.textContent).toContain('Agricultural Commodities');
-    expect(el.textContent).toContain('Construction Materials');
+    expect(el.querySelectorAll('tr.category-row').length).toBe(2);
+    expect(el.textContent).toContain('Groundnuts');
+    expect(el.textContent).toContain('/groundnuts');
+    expect(el.textContent).toContain('Industrial Minerals');
   });
 
-  it('should filter categories by search query and status and support resetting filters', async () => {
-    const { fixture, el } = await setup(0);
+  it('should send backend search, status filter, and pagination queries', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    flushList([SAMPLE_DTO, INACTIVE_DTO], { total: 12, totalPages: 2, hasNextPage: true });
+    fixture.detectChanges();
+
+    const nextBtn = Array.from(el.querySelectorAll('.pagination-controls button')).find((btn) =>
+      btn.textContent?.includes('Next'),
+    ) as HTMLButtonElement;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    flushList(
+      [INACTIVE_DTO],
+      { page: 2, total: 12, totalPages: 2, hasNextPage: false, hasPrevPage: true },
+      'page=2&limit=10&status=all',
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('.page-indicator')?.textContent).toContain('Page 2 of 2');
+
+    const inactivePill = Array.from(el.querySelectorAll('.filter-pill')).find((btn) =>
+      btn.textContent?.trim() === 'Inactive',
+    ) as HTMLButtonElement;
+    inactivePill.click();
+    fixture.detectChanges();
+
+    flushList(
+      [INACTIVE_DTO],
+      { page: 1, total: 1, totalPages: 1, status: 'inactive' },
+      'page=1&limit=10&status=inactive',
+    );
     fixture.detectChanges();
 
     const searchInput = el.querySelector('#category-search') as HTMLInputElement;
-    searchInput.value = 'petroleum';
+    searchInput.value = 'none';
     searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(el.querySelectorAll('tr.category-row').length).toBe(1);
-    expect(el.querySelector('.category-name')?.textContent?.trim()).toBe('Energy & Fuels');
-
-    const inactiveBtn = Array.from(el.querySelectorAll('.filter-pill')).find((btn) =>
-      btn.textContent?.includes('Inactive'),
-    ) as HTMLButtonElement;
-    inactiveBtn.click();
+    flushList(
+      [],
+      { page: 1, total: 0, totalPages: 0, status: 'inactive', search: 'none' },
+      'page=1&limit=10&status=inactive&search=none',
+    );
     fixture.detectChanges();
 
-    expect(el.querySelectorAll('tr.category-row').length).toBe(0);
     expect(el.querySelector('app-empty-state')?.textContent).toContain('No matching categories');
-
-    const resetBtn = el.querySelector('app-empty-state app-button button') as HTMLButtonElement;
-    resetBtn.click();
-    fixture.detectChanges();
-
-    expect(el.querySelectorAll('tr.category-row').length).toBe(5);
   });
 
-  it('should validate required fields and create a new category', async () => {
-    const { fixture, el } = await setup(0);
+  it('should validate required fields, create a category via POST, and surface duplicate 409 error', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    flushList([]);
     fixture.detectChanges();
 
     const addBtn = el.querySelector('.categories-header-actions app-button button') as HTMLButtonElement;
     addBtn.click();
     fixture.detectChanges();
-
-    expect(el.querySelector('[role="dialog"]')).not.toBeNull();
 
     const form = el.querySelector('form.category-form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
@@ -90,131 +198,191 @@ describe('AdminCategoriesComponent', () => {
 
     const nameInput = el.querySelector('#category-name') as HTMLInputElement;
     const descInput = el.querySelector('#category-description') as HTMLTextAreaElement;
-    nameInput.value = 'Marine Equipment';
+    nameInput.value = 'Groundnuts';
     nameInput.dispatchEvent(new Event('input'));
-    descInput.value = 'Certified vessel hardware and port handling equipment for maritime trade.';
+    descInput.value = 'Export-grade raw and blanched groundnuts.';
     descInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
-    expect(el.querySelectorAll('tr.category-row').length).toBe(6);
-    expect(el.querySelector('.status-banner--success')?.textContent).toContain(
-      'Category "Marine Equipment" created.',
+    const dupReq = httpMock.expectOne(CATEGORIES_API);
+    expect(dupReq.request.method).toBe('POST');
+    dupReq.flush(
+      {
+        success: false,
+        error: {
+          code: 'CONFLICT',
+          message: 'A product category with this name or slug already exists',
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
     );
-  });
-
-  it('should reject duplicate category names with an error message in the modal', async () => {
-    const { fixture, el } = await setup(0);
-    fixture.detectChanges();
-
-    const addBtn = el.querySelector('.categories-header-actions app-button button') as HTMLButtonElement;
-    addBtn.click();
-    fixture.detectChanges();
-
-    const nameInput = el.querySelector('#category-name') as HTMLInputElement;
-    const descInput = el.querySelector('#category-description') as HTMLTextAreaElement;
-    nameInput.value = 'Energy & Fuels';
-    nameInput.dispatchEvent(new Event('input'));
-    descInput.value = 'Duplicate test description for energy category.';
-    descInput.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    const form = el.querySelector('form.category-form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
     expect(el.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
       'already exists',
     );
-  });
 
-  it('should edit an existing category and update its listing details', async () => {
-    const { fixture, el } = await setup(0);
+    form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    const editBtn = el.querySelector(
-      'button[aria-label="Edit Agricultural Commodities"]',
-    ) as HTMLButtonElement;
+    const createReq = httpMock.expectOne(CATEGORIES_API);
+    expect(createReq.request.body).toEqual({
+      name: 'Groundnuts',
+      description: 'Export-grade raw and blanched groundnuts.',
+      isActive: true,
+    });
+    createReq.flush(
+      {
+        success: true,
+        message: 'Product category created successfully',
+        data: { category: SAMPLE_DTO },
+      },
+      { status: 201, statusText: 'Created' },
+    );
+    fixture.detectChanges();
+
+    flushList([SAMPLE_DTO]);
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(el.querySelector('.status-banner--success')?.textContent).toContain(
+      'Category "Groundnuts" created.',
+    );
+  });
+
+  it('should fetch details via GET /:id and update category via PUT /:id', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    flushList([SAMPLE_DTO]);
+    fixture.detectChanges();
+
+    const editBtn = el.querySelector('button[aria-label="Edit Groundnuts"]') as HTMLButtonElement;
     editBtn.click();
     fixture.detectChanges();
 
-    const nameInput = el.querySelector('#category-name') as HTMLInputElement;
-    expect(nameInput.value).toBe('Agricultural Commodities');
+    const detailReq = httpMock.expectOne(`${CATEGORIES_API}/${SAMPLE_DTO.id}`);
+    expect(detailReq.request.method).toBe('GET');
+    detailReq.flush({
+      success: true,
+      message: 'Product category retrieved successfully',
+      data: {
+        category: {
+          ...SAMPLE_DTO,
+          description: 'Refreshed server description.',
+        },
+      },
+    });
+    fixture.detectChanges();
 
-    nameInput.value = 'Agricultural & Grain Commodities';
-    nameInput.dispatchEvent(new Event('input'));
+    const descInput = el.querySelector('#category-description') as HTMLTextAreaElement;
+    expect(descInput.value).toBe('Refreshed server description.');
+
+    descInput.value = 'Updated bold and Java export groundnuts.';
+    descInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     const form = el.querySelector('form.category-form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
+    const putReq = httpMock.expectOne(`${CATEGORIES_API}/${SAMPLE_DTO.id}`);
+    expect(putReq.request.method).toBe('PUT');
+    expect(putReq.request.body).toEqual({
+      name: 'Groundnuts',
+      description: 'Updated bold and Java export groundnuts.',
+      isActive: true,
+    });
+
+    const updatedDto: ApiProductCategoryDto = {
+      ...SAMPLE_DTO,
+      description: 'Updated bold and Java export groundnuts.',
+    };
+    putReq.flush({
+      success: true,
+      message: 'Product category updated successfully',
+      data: { category: updatedDto },
+    });
+    fixture.detectChanges();
+
+    flushList([updatedDto]);
+    fixture.detectChanges();
+
     expect(el.querySelector('.status-banner--success')?.textContent).toContain(
-      'Category "Agricultural & Grain Commodities" updated.',
+      'Category "Groundnuts" updated.',
     );
-    expect(el.textContent).toContain('Agricultural & Grain Commodities');
   });
 
-  it('should require confirmation before activating or deactivating a category', async () => {
-    const { fixture, el } = await setup(0);
+  it('should deactivate and reactivate a category via PATCH /:id/status after confirmation', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    flushList([SAMPLE_DTO]);
     fixture.detectChanges();
 
     const deactivateBtn = el.querySelector(
-      'button[aria-label="Deactivate Agricultural Commodities"]',
+      'button[aria-label="Deactivate Groundnuts"]',
     ) as HTMLButtonElement;
     deactivateBtn.click();
     fixture.detectChanges();
 
-    const confirmDialog = el.querySelector('[role="alertdialog"]');
-    expect(confirmDialog).not.toBeNull();
-    expect(confirmDialog?.textContent).toContain('Deactivate Category');
-
-    const confirmBtn = Array.from(confirmDialog!.querySelectorAll('button')).find((b) =>
+    const confirmBtn = Array.from(el.querySelectorAll('[role="alertdialog"] button')).find((b) =>
       b.textContent?.includes('Confirm Deactivate'),
     ) as HTMLButtonElement;
     confirmBtn.click();
     fixture.detectChanges();
 
-    expect(el.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(el.querySelector('.status-banner--success')?.textContent).toContain(
-      'Category "Agricultural Commodities" deactivated.',
-    );
-    expect(
-      el.querySelector('button[aria-label="Activate Agricultural Commodities"]'),
-    ).not.toBeNull();
-  });
+    const patchReq = httpMock.expectOne(`${CATEGORIES_API}/${SAMPLE_DTO.id}/status`);
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body).toEqual({ isActive: false });
 
-  it('should show error state when loading fails and recover on retry', async () => {
-    const { fixture, el, service } = await setup(0);
-    const spy = vi
-      .spyOn(service, 'getCategories')
-      .mockReturnValueOnce(throwError(() => new Error('Simulated load failure.')))
-      .mockReturnValueOnce(
-        of([
-          {
-            id: 'cat-1',
-            name: 'Recovered Category',
-            description: 'Loaded after retry.',
-            status: 'active',
-            updatedAt: '2026-12-28',
-          },
-        ]),
-      );
-
+    const deactivatedDto: ApiProductCategoryDto = { ...SAMPLE_DTO, isActive: false };
+    patchReq.flush({
+      success: true,
+      message: 'Product category deactivated successfully',
+      data: { category: deactivatedDto },
+    });
     fixture.detectChanges();
 
-    expect(el.querySelector('.error-state')?.textContent).toContain('Simulated load failure.');
+    flushList([deactivatedDto]);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.status-banner--success')?.textContent).toContain(
+      'Category "Groundnuts" deactivated.',
+    );
+    expect(el.querySelector('button[aria-label="Activate Groundnuts"]')).not.toBeNull();
+  });
+
+  it('should handle network failure with retry and clear session on 401 unauthorized response', () => {
+    const fixture = TestBed.createComponent(AdminCategoriesComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    const authService = TestBed.inject(AdminAuthService);
+    fixture.detectChanges();
+
+    const failedReq = httpMock.expectOne(`${CATEGORIES_API}?page=1&limit=10&status=all`);
+    failedReq.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.error-state')?.textContent).toContain('Unable to reach the server');
 
     const retryBtn = el.querySelector('.error-state-actions app-button button') as HTMLButtonElement;
     retryBtn.click();
     fixture.detectChanges();
 
-    expect(spy).toHaveBeenCalledTimes(2);
-    expect(el.querySelector('.error-state')).toBeNull();
-    expect(el.querySelectorAll('tr.category-row').length).toBe(1);
-    expect(el.textContent).toContain('Recovered Category');
+    const expiredReq = httpMock.expectOne(`${CATEGORIES_API}?page=1&limit=10&status=all`);
+    expiredReq.flush(
+      {
+        success: false,
+        error: { code: 'TOKEN_EXPIRED', message: 'Token has expired' },
+      },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+    fixture.detectChanges();
+
+    expect(authService.isAuthenticated()).toBe(false);
+    expect(el.querySelector('.error-state')?.textContent).toContain('expired or is unauthorized');
   });
 });

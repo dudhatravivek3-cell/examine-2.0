@@ -5,6 +5,7 @@ import {
   DestroyRef,
   HostListener,
   inject,
+  InjectionToken,
   OnInit,
   signal,
 } from '@angular/core';
@@ -17,10 +18,12 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { finalize } from 'rxjs';
+import { catchError, debounceTime, EMPTY, finalize, Subject, switchMap } from 'rxjs';
 import {
+  CategoryPaginationMeta,
   CategoryStatus,
   CategoryStatusFilter,
+  ListCategoriesParams,
   ProductCategory,
 } from '../../../models/product-category.model';
 import { ProductCategoryService } from '../../../services/product-category.service';
@@ -32,6 +35,25 @@ import {
   FormFieldComponent,
   LoadingComponent,
 } from '../../../shared';
+
+export const CATEGORY_SEARCH_DEBOUNCE_MS = new InjectionToken<number>(
+  'CATEGORY_SEARCH_DEBOUNCE_MS',
+  {
+    providedIn: 'root',
+    factory: () => 250,
+  },
+);
+
+const DEFAULT_META: CategoryPaginationMeta = {
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 0,
+  hasNextPage: false,
+  hasPrevPage: false,
+  status: 'all',
+  search: '',
+};
 
 function trimmedTextValidator(minLength: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -75,8 +97,13 @@ export class AdminCategoriesComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly categoryService = inject(ProductCategoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly searchDebounceMs = inject(CATEGORY_SEARCH_DEBOUNCE_MS);
 
-  protected readonly categories = signal<ProductCategory[]>([]);
+  private readonly loadTrigger$ = new Subject<ListCategoriesParams>();
+  private readonly searchInput$ = new Subject<string>();
+
+  protected readonly categories = signal<readonly ProductCategory[]>([]);
+  protected readonly paginationMeta = signal<CategoryPaginationMeta>(DEFAULT_META);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -84,9 +111,12 @@ export class AdminCategoriesComponent implements OnInit {
 
   protected readonly searchQuery = signal('');
   protected readonly statusFilter = signal<CategoryStatusFilter>('all');
+  protected readonly page = signal(1);
+  protected readonly limit = signal(10);
 
   protected readonly formModalOpen = signal(false);
   protected readonly editingCategory = signal<ProductCategory | null>(null);
+  protected readonly loadingDetails = signal(false);
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
 
@@ -98,44 +128,71 @@ export class AdminCategoriesComponent implements OnInit {
 
   protected readonly categoryForm = this.fb.nonNullable.group({
     name: ['', [trimmedTextValidator(2), Validators.maxLength(80)]],
-    description: ['', [trimmedTextValidator(5), Validators.maxLength(300)]],
+    description: ['', [trimmedTextValidator(5), Validators.maxLength(500)]],
     status: ['active' as CategoryStatus, [Validators.required]],
   });
 
-  protected readonly totalCount = computed(() => this.categories().length);
-  protected readonly activeCount = computed(
-    () => this.categories().filter((item) => item.status === 'active').length,
-  );
-  protected readonly inactiveCount = computed(
-    () => this.categories().filter((item) => item.status === 'inactive').length,
-  );
+  protected readonly totalCount = computed(() => this.paginationMeta().total);
+  protected readonly currentPage = computed(() => this.paginationMeta().page);
+  protected readonly totalPages = computed(() => this.paginationMeta().totalPages);
+  protected readonly hasNextPage = computed(() => this.paginationMeta().hasNextPage);
+  protected readonly hasPrevPage = computed(() => this.paginationMeta().hasPrevPage);
 
-  protected readonly filteredCategories = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const filter = this.statusFilter();
-
-    return this.categories().filter((item) => {
-      if (filter !== 'all' && item.status !== filter) {
-        return false;
-      }
-
-      if (!query) {
-        return true;
-      }
-
-      return (
-        item.name.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query)
-      );
-    });
+  protected readonly pageRangeLabel = computed(() => {
+    const meta = this.paginationMeta();
+    if (meta.total === 0) {
+      return '0 categories';
+    }
+    const start = (meta.page - 1) * meta.limit + 1;
+    const end = Math.min(meta.page * meta.limit, meta.total);
+    return `Showing ${start}-${end} of ${meta.total}`;
   });
 
   protected readonly hasActiveFilters = computed(
     () => this.searchQuery().trim().length > 0 || this.statusFilter() !== 'all',
   );
 
+  constructor() {
+    this.loadTrigger$
+      .pipe(
+        switchMap((params) => {
+          this.loading.set(true);
+          this.loadError.set(null);
+
+          return this.categoryService.getCategories(params).pipe(
+            catchError((err: unknown) => {
+              this.loadError.set(this.categoryService.extractErrorMessage(err));
+              return EMPTY;
+            }),
+            finalize(() => this.loading.set(false)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((result) => {
+        if (result.meta.totalPages > 0 && result.meta.page > result.meta.totalPages) {
+          this.page.set(result.meta.totalPages);
+          this.triggerLoad();
+          return;
+        }
+        this.categories.set(result.categories);
+        this.paginationMeta.set(result.meta);
+      });
+
+    this.searchInput$
+      .pipe(
+        this.searchDebounceMs > 0 ? debounceTime(this.searchDebounceMs) : (source) => source,
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((value) => {
+        this.searchQuery.set(value);
+        this.page.set(1);
+        this.triggerLoad();
+      });
+  }
+
   ngOnInit(): void {
-    this.loadCategories();
+    this.triggerLoad();
   }
 
   @HostListener('document:keydown.escape')
@@ -150,38 +207,49 @@ export class AdminCategoriesComponent implements OnInit {
     }
   }
 
-  protected loadCategories(simulateError = false): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-
-    this.categoryService
-      .getCategories(simulateError)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
-      )
-      .subscribe({
-        next: (items) => {
-          this.categories.set(items);
-        },
-        error: (err: unknown) => {
-          this.loadError.set(this.extractErrorMessage(err));
-        },
-      });
+  protected loadCategories(): void {
+    this.triggerLoad();
   }
 
   protected onSearchInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchQuery.set(input.value);
+    this.searchInput$.next(input.value);
   }
 
   protected setStatusFilter(filter: CategoryStatusFilter): void {
+    if (this.statusFilter() === filter) {
+      return;
+    }
     this.statusFilter.set(filter);
+    this.page.set(1);
+    this.triggerLoad();
+  }
+
+  protected onPageSizeChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const nextLimit = Number(select.value);
+    if (!Number.isFinite(nextLimit) || nextLimit <= 0) {
+      return;
+    }
+    this.limit.set(nextLimit);
+    this.page.set(1);
+    this.triggerLoad();
+  }
+
+  protected goToPage(nextPage: number): void {
+    if (nextPage < 1 || nextPage === this.page()) {
+      return;
+    }
+    this.page.set(nextPage);
+    this.triggerLoad();
   }
 
   protected resetFilters(): void {
     this.searchQuery.set('');
     this.statusFilter.set('all');
+    this.page.set(1);
+    this.triggerLoad();
   }
 
   protected dismissConfirmation(): void {
@@ -194,6 +262,7 @@ export class AdminCategoriesComponent implements OnInit {
 
   protected openCreateModal(): void {
     this.editingCategory.set(null);
+    this.loadingDetails.set(false);
     this.formError.set(null);
     this.categoryForm.reset({
       name: '',
@@ -208,6 +277,7 @@ export class AdminCategoriesComponent implements OnInit {
   protected openEditModal(category: ProductCategory): void {
     this.editingCategory.set(category);
     this.formError.set(null);
+    this.loadingDetails.set(true);
     this.categoryForm.reset({
       name: category.name,
       description: category.description,
@@ -216,6 +286,33 @@ export class AdminCategoriesComponent implements OnInit {
     this.categoryForm.markAsPristine();
     this.categoryForm.markAsUntouched();
     this.formModalOpen.set(true);
+
+    this.categoryService
+      .getCategoryById(category.id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingDetails.set(false)),
+      )
+      .subscribe({
+        next: (freshCategory) => {
+          if (this.editingCategory()?.id !== freshCategory.id || !this.formModalOpen()) {
+            return;
+          }
+          this.editingCategory.set(freshCategory);
+          if (!this.categoryForm.dirty) {
+            this.categoryForm.reset({
+              name: freshCategory.name,
+              description: freshCategory.description,
+              status: freshCategory.status,
+            });
+          }
+        },
+        error: (err: unknown) => {
+          if (this.formModalOpen() && this.editingCategory()?.id === category.id) {
+            this.formError.set(this.categoryService.extractErrorMessage(err));
+          }
+        },
+      });
   }
 
   protected closeFormModal(): void {
@@ -224,6 +321,7 @@ export class AdminCategoriesComponent implements OnInit {
     }
     this.formModalOpen.set(false);
     this.editingCategory.set(null);
+    this.loadingDetails.set(false);
     this.formError.set(null);
   }
 
@@ -250,11 +348,6 @@ export class AdminCategoriesComponent implements OnInit {
       )
       .subscribe({
         next: (saved) => {
-          this.categories.update((current) =>
-            editing
-              ? current.map((item) => (item.id === saved.id ? saved : item))
-              : [saved, ...current],
-          );
           this.formModalOpen.set(false);
           this.editingCategory.set(null);
           this.actionError.set(null);
@@ -263,9 +356,14 @@ export class AdminCategoriesComponent implements OnInit {
               ? `Category "${saved.name}" updated.`
               : `Category "${saved.name}" created.`,
           );
+
+          if (!editing) {
+            this.page.set(1);
+          }
+          this.triggerLoad();
         },
         error: (err: unknown) => {
-          this.formError.set(this.extractErrorMessage(err));
+          this.formError.set(this.categoryService.extractErrorMessage(err));
         },
       });
   }
@@ -300,16 +398,14 @@ export class AdminCategoriesComponent implements OnInit {
       )
       .subscribe({
         next: (updated) => {
-          this.categories.update((current) =>
-            current.map((item) => (item.id === updated.id ? updated : item)),
-          );
           this.pendingStatusChange.set(null);
           const actionLabel = updated.status === 'active' ? 'activated' : 'deactivated';
           this.confirmationMessage.set(`Category "${updated.name}" ${actionLabel}.`);
+          this.triggerLoad();
         },
         error: (err: unknown) => {
           this.pendingStatusChange.set(null);
-          this.actionError.set(this.extractErrorMessage(err));
+          this.actionError.set(this.categoryService.extractErrorMessage(err));
         },
       });
   }
@@ -343,20 +439,22 @@ export class AdminCategoriesComponent implements OnInit {
       return 'Description must be at least 5 characters.';
     }
     if (ctrl.hasError('maxlength')) {
-      return 'Description cannot exceed 300 characters.';
+      return 'Description cannot exceed 500 characters.';
     }
     return '';
   }
 
   protected getDescriptionHelpText(): string {
     const length = this.categoryForm.controls.description.value.trim().length;
-    return `${length}/300 characters`;
+    return `${length}/500 characters`;
   }
 
-  private extractErrorMessage(err: unknown): string {
-    if (err instanceof Error && err.message.trim()) {
-      return err.message;
-    }
-    return 'Unable to complete category operation. Please try again.';
+  private triggerLoad(): void {
+    this.loadTrigger$.next({
+      search: this.searchQuery().trim(),
+      status: this.statusFilter(),
+      page: this.page(),
+      limit: this.limit(),
+    });
   }
 }

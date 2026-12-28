@@ -13,14 +13,16 @@
 
 .categories-header,
 .toolbar,
-.modal-header {
+.modal-header,
+.pagination-bar {
   display: flex;
   gap: var(--space-4);
   justify-content: space-between;
 }
 
 .categories-header,
-.toolbar {
+.toolbar,
+.pagination-bar {
   flex-direction: column;
 
   @include bp.respond-up(bp.$bp-md) {
@@ -35,13 +37,16 @@
 .categories-summary,
 .toolbar-filters,
 .row-actions,
-.modal-actions {
+.modal-actions,
+.pagination-controls {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  align-items: center;
 }
 
-.categories-summary {
+.categories-summary,
+.pagination-bar {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border);
@@ -57,8 +62,6 @@
 }
 
 .summary-value { font-weight: 700; color: var(--color-ocean-navy); }
-.text-success { color: var(--color-success); }
-.text-error { color: var(--color-error); }
 
 .status-banner {
   display: flex;
@@ -80,8 +83,7 @@
 }
 
 .banner-dismiss { border: 0; color: inherit; font-weight: 600; }
-
-.toolbar-search { flex: 1; min-width: 0; max-width: 28rem; }
+.toolbar-search { flex: 1; max-width: 28rem; }
 
 .filter-pill {
   padding: var(--space-2) var(--space-3);
@@ -119,6 +121,7 @@
   td { display: block; padding: 0; }
   .cell-description { grid-column: 1 / -1; }
   .cell-status, .cell-actions { justify-self: end; }
+  .category-name, .category-slug { display: block; }
   .category-name { font-weight: 600; color: var(--color-midnight); }
 
   @include bp.respond-up(bp.$bp-md) {
@@ -129,7 +132,6 @@
       padding: 0 var(--space-3) var(--space-3);
       text-align: left;
       font-size: 0.75rem;
-      text-transform: uppercase;
       color: var(--color-text-muted);
       border-bottom: 1px solid var(--color-border);
       &.col-actions { text-align: right; }
@@ -144,11 +146,12 @@
     }
 
     td { display: table-cell; padding: var(--space-4) var(--space-3); vertical-align: middle; }
-    .cell-description { max-width: 26rem; }
     .cell-updated, .cell-actions { white-space: nowrap; }
     .cell-actions { text-align: right; }
   }
 }
+
+.page-size-select { width: auto; padding: var(--space-1) var(--space-2); }
 
 .modal-actions,
 .row-actions { justify-content: flex-end; }
@@ -178,9 +181,7 @@
 
 .modal-close {
   border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
   width: 2rem;
   height: 2rem;
-  border-radius: var(--radius-sm);
   &:disabled { opacity: 0.5; }
 }

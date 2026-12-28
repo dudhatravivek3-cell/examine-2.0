@@ -19,10 +19,11 @@ export interface LoginResponseData {
   readonly user: AdminUserProfile;
 }
 
-export interface ApiSuccessResponse<T> {
+export interface ApiSuccessResponse<T, M = Record<string, unknown>> {
   readonly success: true;
   readonly message: string;
   readonly data: T;
+  readonly meta?: M;
 }
 
 export interface ApiFieldError {

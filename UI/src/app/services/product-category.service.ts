@@ -1,178 +1,162 @@
-import { inject, Injectable, InjectionToken } from '@angular/core';
-import { delay, Observable, of, switchMap, throwError } from 'rxjs';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { map, Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { ApiErrorResponse, ApiSuccessResponse } from '../models/auth.model';
 import {
+  ApiProductCategoryDto,
+  CategoryPaginationMeta,
   CategoryStatus,
+  ListCategoriesParams,
+  PaginatedCategoriesResult,
   ProductCategory,
   ProductCategoryInput,
 } from '../models/product-category.model';
 
-export const CATEGORY_MOCK_DELAY_MS = new InjectionToken<number>('CATEGORY_MOCK_DELAY_MS', {
-  providedIn: 'root',
-  factory: () => 180,
-});
-
-const INITIAL_MOCK_CATEGORIES: readonly ProductCategory[] = [
-  {
-    id: 'cat-agricultural',
-    name: 'Agricultural Commodities',
-    description:
-      'Bulk grains, oilseeds, pulses, and specialty crop exports sourced for international markets.',
-    status: 'active',
-    updatedAt: '2026-11-18',
-  },
-  {
-    id: 'cat-energy-fuels',
-    name: 'Energy & Fuels',
-    description:
-      'Refined petroleum products, LNG cargo allocations, and industrial fuel supply chains.',
-    status: 'active',
-    updatedAt: '2026-11-22',
-  },
-  {
-    id: 'cat-metals-minerals',
-    name: 'Metals & Minerals',
-    description:
-      'Ferrous and non-ferrous metals, industrial ores, and semi-finished metallurgical materials.',
-    status: 'active',
-    updatedAt: '2026-12-03',
-  },
-  {
-    id: 'cat-industrial-chemicals',
-    name: 'Industrial Chemicals',
-    description:
-      'Bulk chemical feedstocks, polymers, and compliant industrial solvents for manufacturing.',
-    status: 'active',
-    updatedAt: '2026-12-10',
-  },
-  {
-    id: 'cat-construction-materials',
-    name: 'Construction Materials',
-    description:
-      'Cement clinker, structural steel products, and timber aggregates for infrastructure projects.',
-    status: 'inactive',
-    updatedAt: '2026-12-15',
-  },
-];
-
 @Injectable({ providedIn: 'root' })
 export class ProductCategoryService {
-  private readonly mockDelayMs = inject(CATEGORY_MOCK_DELAY_MS);
-  private categories: ProductCategory[] = INITIAL_MOCK_CATEGORIES.map((item) => ({ ...item }));
-  private sequence = INITIAL_MOCK_CATEGORIES.length;
+  private readonly http = inject(HttpClient);
+  private readonly endpointUrl = `${environment.apiBaseUrl}/admin/categories`;
 
-  getCategories(simulateError = false): Observable<ProductCategory[]> {
-    return this.respond(() => {
-      if (simulateError) {
-        throw new Error('Unable to load product categories. Please try again.');
-      }
-      return this.categories.map((item) => ({ ...item }));
-    });
+  getCategories(params: ListCategoriesParams = {}): Observable<PaginatedCategoriesResult> {
+    let httpParams = new HttpParams()
+      .set('page', String(params.page ?? 1))
+      .set('limit', String(params.limit ?? 10))
+      .set('status', params.status ?? 'all');
+
+    const trimmedSearch = params.search?.trim();
+    if (trimmedSearch) {
+      httpParams = httpParams.set('search', trimmedSearch);
+    }
+
+    return this.http
+      .get<
+        ApiSuccessResponse<{ categories: ApiProductCategoryDto[] }, CategoryPaginationMeta>
+      >(this.endpointUrl, { params: httpParams })
+      .pipe(
+        map((response) => {
+          const categories = response.data.categories.map((dto) => this.mapDtoToCategory(dto));
+          const fallbackMeta: CategoryPaginationMeta = {
+            page: params.page ?? 1,
+            limit: params.limit ?? 10,
+            total: categories.length,
+            totalPages: categories.length > 0 ? 1 : 0,
+            hasNextPage: false,
+            hasPrevPage: false,
+            status: params.status ?? 'all',
+            search: trimmedSearch ?? '',
+          };
+          return {
+            categories,
+            meta: response.meta ?? fallbackMeta,
+          };
+        }),
+      );
+  }
+
+  getCategoryById(id: string): Observable<ProductCategory> {
+    return this.http
+      .get<ApiSuccessResponse<{ category: ApiProductCategoryDto }>>(`${this.endpointUrl}/${id}`)
+      .pipe(map((response) => this.mapDtoToCategory(response.data.category)));
   }
 
   createCategory(input: ProductCategoryInput): Observable<ProductCategory> {
-    return this.respond(() => {
-      const normalized = this.normalizeInput(input);
-      this.assertUniqueName(normalized.name);
-
-      this.sequence += 1;
-      const created: ProductCategory = {
-        id: `cat-${this.sequence}-${Date.now()}`,
-        name: normalized.name,
-        description: normalized.description,
-        status: normalized.status,
-        updatedAt: this.todayIsoDate(),
-      };
-
-      this.categories = [created, ...this.categories];
-      return { ...created };
-    });
+    const body = this.buildWritePayload(input);
+    return this.http
+      .post<ApiSuccessResponse<{ category: ApiProductCategoryDto }>>(this.endpointUrl, body)
+      .pipe(map((response) => this.mapDtoToCategory(response.data.category)));
   }
 
   updateCategory(id: string, input: ProductCategoryInput): Observable<ProductCategory> {
-    return this.respond(() => {
-      const index = this.categories.findIndex((item) => item.id === id);
-      if (index === -1) {
-        throw new Error('Selected category could not be found.');
-      }
-
-      const normalized = this.normalizeInput(input);
-      this.assertUniqueName(normalized.name, id);
-
-      const updated: ProductCategory = {
-        ...this.categories[index],
-        name: normalized.name,
-        description: normalized.description,
-        status: normalized.status,
-        updatedAt: this.todayIsoDate(),
-      };
-
-      this.categories = this.categories.map((item) => (item.id === id ? updated : item));
-      return { ...updated };
-    });
+    const body = this.buildWritePayload(input);
+    return this.http
+      .put<ApiSuccessResponse<{ category: ApiProductCategoryDto }>>(
+        `${this.endpointUrl}/${id}`,
+        body,
+      )
+      .pipe(map((response) => this.mapDtoToCategory(response.data.category)));
   }
 
   setCategoryStatus(id: string, status: CategoryStatus): Observable<ProductCategory> {
-    return this.respond(() => {
-      const existing = this.categories.find((item) => item.id === id);
-      if (!existing) {
-        throw new Error('Selected category could not be found.');
+    return this.http
+      .patch<ApiSuccessResponse<{ category: ApiProductCategoryDto }>>(
+        `${this.endpointUrl}/${id}/status`,
+        { isActive: status === 'active' },
+      )
+      .pipe(map((response) => this.mapDtoToCategory(response.data.category)));
+  }
+
+  extractErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return 'Unable to reach the server. Please verify the API is running and try again.';
       }
+      const apiBody = error.error as Partial<ApiErrorResponse> | null;
+      const apiMsg = apiBody?.error?.message;
+      const details = apiBody?.error?.details;
 
-      const updated: ProductCategory = {
-        ...existing,
-        status,
-        updatedAt: this.todayIsoDate(),
-      };
-
-      this.categories = this.categories.map((item) => (item.id === id ? updated : item));
-      return { ...updated };
-    });
-  }
-
-  private respond<T>(factory: () => T): Observable<T> {
-    const pipeline$ = of(null).pipe(
-      this.mockDelayMs > 0 ? delay(this.mockDelayMs) : (source) => source,
-      switchMap(() => {
-        try {
-          return of(factory());
-        } catch (err: unknown) {
-          const error = err instanceof Error ? err : new Error('Unexpected category operation error.');
-          return throwError(() => error);
-        }
-      }),
-    );
-    return pipeline$;
-  }
-
-  private normalizeInput(input: ProductCategoryInput): ProductCategoryInput {
-    const name = input.name.trim();
-    const description = input.description.trim();
-
-    if (!name) {
-      throw new Error('Category name is required.');
-    }
-    if (!description) {
-      throw new Error('Category description is required.');
+      if (error.status === 401) {
+        return 'Your admin session has expired or is unauthorized. Please sign in again.';
+      }
+      if (error.status === 403) {
+        return apiMsg || 'You do not have permission to perform this category action.';
+      }
+      if (error.status === 404) {
+        return apiMsg || 'The selected product category could not be found.';
+      }
+      if (error.status === 409) {
+        return apiMsg || 'A product category with this name or slug already exists.';
+      }
+      if (error.status === 400 && Array.isArray(details) && details.length > 0) {
+        return details.map((detail) => detail.message).join(' ');
+      }
+      if (typeof apiMsg === 'string' && apiMsg.trim().length > 0) {
+        return apiMsg;
+      }
     }
 
-    return {
-      name,
-      description,
-      status: input.status,
+    if (error instanceof Error && error.message.trim()) {
+      return error.message;
+    }
+
+    return 'Unable to complete category request. Please try again.';
+  }
+
+  private buildWritePayload(input: ProductCategoryInput): {
+    name: string;
+    description: string;
+    isActive: boolean;
+    slug?: string;
+  } {
+    const payload: {
+      name: string;
+      description: string;
+      isActive: boolean;
+      slug?: string;
+    } = {
+      name: input.name.trim(),
+      description: input.description.trim(),
+      isActive: input.status === 'active',
     };
-  }
 
-  private assertUniqueName(name: string, excludeId?: string): void {
-    const target = name.toLowerCase();
-    const duplicate = this.categories.some(
-      (item) => item.id !== excludeId && item.name.toLowerCase() === target,
-    );
-    if (duplicate) {
-      throw new Error(`A category named "${name}" already exists.`);
+    const trimmedSlug = input.slug?.trim();
+    if (trimmedSlug) {
+      payload.slug = trimmedSlug.toLowerCase();
     }
+
+    return payload;
   }
 
-  private todayIsoDate(): string {
-    return new Date().toISOString().slice(0, 10);
+  private mapDtoToCategory(dto: ApiProductCategoryDto): ProductCategory {
+    return {
+      id: dto.id,
+      name: dto.name,
+      slug: dto.slug,
+      description: dto.description,
+      status: dto.isActive ? 'active' : 'inactive',
+      isActive: dto.isActive,
+      createdAt: dto.createdAt ? dto.createdAt.slice(0, 10) : '',
+      updatedAt: dto.updatedAt ? dto.updatedAt.slice(0, 10) : '',
+    };
   }
 }
