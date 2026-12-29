@@ -4,6 +4,8 @@ export type ProductStatusFilter = 'all' | ProductStatus;
 
 export type SpecificationFieldType = 'text' | 'number' | 'boolean' | 'select';
 
+export type DocumentVisibility = 'public' | 'private';
+
 export interface ProductSpecification {
   readonly key?: string;
   readonly label: string;
@@ -23,6 +25,7 @@ export interface ProductMediaItem {
   readonly sizeBytes: number;
   readonly storedAt: string;
   readonly displayOrder: number;
+  readonly visibility?: DocumentVisibility;
 }
 
 export interface UploadedFileMetadata {

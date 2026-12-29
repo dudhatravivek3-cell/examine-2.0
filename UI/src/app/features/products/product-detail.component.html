@@ -91,25 +91,49 @@
             </app-card>
           }
 
-          @if (prod.documents.length > 0) {
-            <app-card>
-              <span class="text-label text-accent">Documentation</span>
-              <h2 class="text-h3 mt-1">Product Documents</h2>
+          <app-card>
+            <span class="text-label text-accent">Documentation</span>
+            <h2 class="text-h3 mt-1">Product Documents</h2>
+            @if (prod.documents.length > 0) {
               <div class="doc-list">
                 @for (doc of prod.documents; track doc.fileId) {
                   <div class="doc-link">
-                    <span>
-                      {{ doc.title || 'Product Document' }}
-                      <span class="text-caption text-muted">({{ formatDocSize(doc.sizeBytes) }})</span>
+                    <span class="doc-meta">
+                      <span class="doc-title">{{ doc.title || 'Product Document' }}</span>
+                      <span class="text-caption text-muted">
+                        {{ documentTypeLabel(doc.mimeType) }} &middot; {{ formatDocSize(doc.sizeBytes) }}
+                      </span>
                     </span>
-                    <button type="button" class="btn btn--text btn--sm" (click)="scrollToInquiry()">
-                      Request via Inquiry &rarr;
-                    </button>
+                    <div class="doc-actions">
+                      @if (isViewableDocument(doc.mimeType)) {
+                        <a
+                          class="btn btn--secondary btn--sm doc-action"
+                          [href]="documentViewUrl(prod.slug, doc.fileId)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View
+                        </a>
+                      }
+                      <a
+                        class="btn btn--bronze-outline btn--sm doc-action"
+                        [href]="documentDownloadUrl(prod.slug, doc.fileId)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Download
+                      </a>
+                    </div>
                   </div>
                 }
               </div>
-            </app-card>
-          }
+            } @else {
+              <p class="text-body-sm text-muted m-0">
+                No public documents are available for this product. You can request additional
+                documentation through the inquiry form.
+              </p>
+            }
+          </app-card>
         </div>
 
         <aside id="product-inquiry-section">

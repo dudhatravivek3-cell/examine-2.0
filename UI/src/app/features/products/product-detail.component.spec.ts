@@ -92,6 +92,18 @@ describe('ProductDetailComponent', () => {
     expect(el.textContent).toContain('Moisture');
     expect(el.textContent).toContain('7.5 %');
     expect(el.textContent).toContain('Spec Sheet');
+    expect(el.textContent).toContain('PDF');
+
+    const docLinks = Array.from(el.querySelectorAll('.doc-actions a')) as HTMLAnchorElement[];
+    expect(docLinks.length).toBe(2);
+    expect(docLinks[0].textContent?.trim()).toBe('View');
+    expect(docLinks[0].getAttribute('href')).toBe(
+      `${PRODUCTS_API}/groundnuts/media/documents/22222222-2222-4222-8222-222222222222.pdf`,
+    );
+    expect(docLinks[1].textContent?.trim()).toBe('Download');
+    expect(docLinks[1].getAttribute('href')).toBe(
+      `${PRODUCTS_API}/groundnuts/media/documents/22222222-2222-4222-8222-222222222222.pdf?download=1`,
+    );
 
     const form = el.querySelector('form.inquiry-form') as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
@@ -131,5 +143,35 @@ describe('ProductDetailComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('.inquiry-success')?.textContent).toContain('INQ-20261228-ABC123');
+  });
+
+  it('should show empty message when no public documents are available', () => {
+    const fixture = TestBed.createComponent(ProductDetailComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    httpMock.expectOne(`${PRODUCTS_API}/groundnuts`).flush({
+      success: true,
+      message: 'OK',
+      data: {
+        product: {
+          id: '507f1f77bcf86cd799439101',
+          name: 'Groundnuts',
+          slug: 'groundnuts',
+          categoryId: '507f1f77bcf86cd799439011',
+          categoryName: 'Agricultural Commodities',
+          shortDescription: 'Export-grade groundnuts.',
+          detailedDescription: 'Cleaned and graded groundnuts prepared for international export.',
+          specifications: [],
+          images: [],
+          documents: [],
+          availabilityStatus: 'available',
+          updatedAt: '2026-12-28T00:00:00.000Z',
+        },
+      },
+    });
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('No public documents are available for this product');
   });
 });

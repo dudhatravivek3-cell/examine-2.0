@@ -44,3 +44,237 @@
     </svg>
   </div>
 </section>
+
+<!-- Introduction -->
+<section class="home-band home-band--light">
+  <div class="container">
+    <div class="band-intro">
+      <span class="text-label text-accent">{{ intro.eyebrow }}</span>
+      <h2 class="text-h2 band-title">{{ intro.title }}</h2>
+      <p class="text-body-lg band-lead">{{ intro.description }}</p>
+    </div>
+
+    <!-- Two Visitor Journeys -->
+    <div class="home-grid-2">
+      @for (journey of journeys; track journey.id) {
+        <article class="home-card home-card--accent-top">
+          <span class="text-label text-accent">{{ journey.badge }}</span>
+          <h3 class="text-h3 home-card__title">{{ journey.title }}</h3>
+          <p class="text-body home-card__desc">{{ journey.description }}</p>
+          <ul class="home-list">
+            @for (point of journey.points; track point) {
+              <li>{{ point }}</li>
+            }
+          </ul>
+          <div class="home-card__actions">
+            <a class="btn btn--primary" [routerLink]="journey.ctaRoute">{{ journey.ctaLabel }}</a>
+            <a class="btn btn--bronze-outline" [routerLink]="journey.secondaryRoute">
+              {{ journey.secondaryLabel }}
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Real Published Product Highlights -->
+<section class="home-band home-band--surface">
+  <div class="container">
+    <div class="band-header">
+      <div>
+        <span class="text-label text-accent">Product Catalogue</span>
+        <h2 class="text-h2 band-title">Published Commodity Highlights</h2>
+        <p class="text-body band-lead">
+          Explore published products directly from our live catalogue, complete with specifications
+          and current availability status.
+        </p>
+      </div>
+      <a class="btn btn--bronze-outline" routerLink="/products">View All Products</a>
+    </div>
+
+    @if (productsLoading()) {
+      <div class="home-state" role="status">Loading published products…</div>
+    } @else if (productsError()) {
+      <div class="home-state home-state--error" role="alert">
+        <p>{{ productsError() }}</p>
+        <button type="button" class="btn btn--secondary" (click)="loadFeaturedProducts()">
+          Retry
+        </button>
+      </div>
+    } @else if (products().length === 0) {
+      <div class="home-state">
+        <p>No published products are currently listed. Check back soon or contact our team.</p>
+        <a class="btn btn--bronze-outline" routerLink="/contact">Contact Trade Desk</a>
+      </div>
+    } @else {
+      <div class="home-grid-3">
+        @for (product of products(); track product.id) {
+          <article class="product-preview-card">
+            <a class="product-preview-card__media" [routerLink]="['/products', product.slug]">
+              @if (productImageUrl(product); as imgUrl) {
+                <img
+                  [src]="imgUrl"
+                  [alt]="product.name"
+                  loading="lazy"
+                  (error)="onImageError(product.images[0].fileId)"
+                />
+              } @else {
+                <div class="product-preview-card__placeholder">
+                  <span>{{ product.categoryName || 'Commodity' }}</span>
+                </div>
+              }
+            </a>
+            <div class="product-preview-card__body">
+              <div class="product-preview-card__meta">
+                <span class="text-caption text-muted">{{ product.categoryName }}</span>
+                <app-badge [variant]="availabilityVariant(product.availabilityStatus)">
+                  {{ availabilityLabel(product.availabilityStatus) }}
+                </app-badge>
+              </div>
+              <h3 class="text-h4 home-card__title">
+                <a [routerLink]="['/products', product.slug]">{{ product.name }}</a>
+              </h3>
+              <p class="text-body-sm home-card__desc">{{ product.shortDescription }}</p>
+              <a class="home-link" [routerLink]="['/products', product.slug]">
+                View specifications →
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Export & Logistics Overview -->
+<section class="home-band home-band--dark">
+  <div class="container">
+    <div class="home-split">
+      <div>
+        <span class="text-label text-accent">Export &amp; Logistics Assistance</span>
+        <h2 class="text-h2 band-title band-title--light">
+          Structured export support for Indian sellers.
+        </h2>
+        <p class="text-body-lg band-lead band-lead--light">
+          If you already have an overseas buyer, share your shipment requirements and our team will
+          review scope, coordination steps, and next actions tailored to your cargo.
+        </p>
+        <div class="home-card__actions">
+          <a class="btn btn--bronze-outline btn--lg" routerLink="/services">
+            Go to Export &amp; Logistics
+          </a>
+        </div>
+      </div>
+
+      <div class="home-panel-dark">
+        <h3 class="text-h4 home-panel-dark__title">How We Support Your Shipment</h3>
+        <ul class="home-list home-list--light">
+          @for (item of exportPoints; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Strengths & Approach -->
+<section class="home-band home-band--light">
+  <div class="container">
+    <div class="band-intro">
+      <span class="text-label text-accent">How We Work</span>
+      <h2 class="text-h2 band-title">Company Strengths &amp; Approach</h2>
+    </div>
+    <div class="home-grid-3">
+      @for (strength of strengths; track strength.title) {
+        <article class="home-card">
+          <span class="text-label text-accent">{{ strength.eyebrow }}</span>
+          <h3 class="text-h4 home-card__title">{{ strength.title }}</h3>
+          <p class="text-body-sm home-card__desc">{{ strength.description }}</p>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Infrastructure, Global Network & Gallery Previews -->
+<section class="home-band home-band--surface">
+  <div class="container">
+    <div class="home-grid-3">
+      <article class="home-card home-card--accent-top">
+        <span class="text-label text-accent">Operations</span>
+        <h3 class="text-h4 home-card__title">Infrastructure</h3>
+        <p class="text-body-sm home-card__desc">
+          Configurable storage, handling, and documentation coordination aligned to each commodity
+          and shipment requirement.
+        </p>
+        <a class="home-link" routerLink="/infrastructure">Explore Infrastructure →</a>
+      </article>
+
+      <article class="home-card home-card--accent-top">
+        <span class="text-label text-accent">Trade Orientation</span>
+        <h3 class="text-h4 home-card__title">Global Network</h3>
+        <p class="text-body-sm home-card__desc">
+          Connecting Indian supply and sellers with international trade inquiries—corridors and
+          scope confirmed per shipment.
+        </p>
+        <a class="home-link" routerLink="/global-network">Explore Global Network →</a>
+      </article>
+
+      <article class="home-card home-card--accent-top">
+        <span class="text-label text-accent">Visuals</span>
+        <h3 class="text-h4 home-card__title">Product Gallery</h3>
+        <p class="text-body-sm home-card__desc">
+          Browse approved public imagery from our published commodity catalogue in one responsive
+          view.
+        </p>
+        <a class="home-link" routerLink="/gallery">View Gallery →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Knowledge Centre Preview -->
+<section class="home-band home-band--light">
+  <div class="container">
+    <div class="band-header">
+      <div>
+        <span class="text-label text-accent">Knowledge Centre</span>
+        <h2 class="text-h2 band-title">Trade Guides &amp; Process Insights</h2>
+      </div>
+      <a class="btn btn--bronze-outline" routerLink="/insights">View Insights</a>
+    </div>
+
+    <div class="home-grid-3">
+      @for (article of insights; track article.id) {
+        <article class="home-card">
+          <span class="text-label text-muted">{{ article.category }}</span>
+          <h3 class="text-h4 home-card__title">{{ article.title }}</h3>
+          <p class="text-body-sm home-card__desc">{{ article.summary }}</p>
+          <a class="home-link" [routerLink]="article.ctaRoute">{{ article.ctaLabel }} →</a>
+        </article>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Final CTA -->
+<section class="home-band home-band--cta">
+  <div class="container home-cta-box">
+    <div>
+      <span class="text-label text-accent">Next Step</span>
+      <h2 class="text-h2 band-title band-title--light">
+        Ready to discuss a product or shipment requirement?
+      </h2>
+      <p class="text-body band-lead band-lead--light">
+        Send a product quotation inquiry, submit an export shipment brief, or reach our trade desk
+        directly.
+      </p>
+    </div>
+    <div class="home-card__actions">
+      <a class="btn btn--bronze-outline btn--lg" routerLink="/services">Shipment Inquiry</a>
+      <a class="btn btn--secondary btn--lg" routerLink="/contact">Contact Us</a>
+    </div>
+  </div>
+</section>

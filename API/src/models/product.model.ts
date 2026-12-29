@@ -7,6 +7,9 @@ export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export const SPECIFICATION_FIELD_TYPES = ['text', 'number', 'boolean', 'select'] as const;
 export type SpecificationFieldType = (typeof SPECIFICATION_FIELD_TYPES)[number];
 
+export const DOCUMENT_VISIBILITIES = ['public', 'private'] as const;
+export type DocumentVisibility = (typeof DOCUMENT_VISIBILITIES)[number];
+
 export interface ProductSpecificationAttributes {
   key: string;
   label: string;
@@ -26,6 +29,7 @@ export interface ProductMediaAttributes {
   sizeBytes: number;
   storedAt: string;
   displayOrder: number;
+  visibility?: DocumentVisibility;
 }
 
 export interface ProductAttributes {
@@ -138,6 +142,11 @@ const productMediaSchema = new Schema<ProductMediaAttributes>(
       required: true,
       min: 0,
       default: 0,
+    },
+    visibility: {
+      type: String,
+      enum: DOCUMENT_VISIBILITIES,
+      default: 'private',
     },
   },
   { _id: false },

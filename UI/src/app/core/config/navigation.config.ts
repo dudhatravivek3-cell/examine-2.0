@@ -48,7 +48,9 @@ export const FOOTER_LINK_GROUPS: readonly FooterLinkGroup[] = [
     links: [
       { label: 'Home', path: '/' },
       { label: 'About', path: '/about' },
+      { label: 'Infrastructure', path: '/infrastructure' },
       { label: 'Global Network', path: '/global-network' },
+      { label: 'Gallery', path: '/gallery' },
       { label: 'Insights', path: '/insights' },
       { label: 'Contact', path: '/contact' },
     ],

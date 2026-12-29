@@ -1,5 +1,6 @@
 import { ProductCategory } from '../models/product-category.model.js';
 import {
+  DocumentVisibility,
   Product,
   ProductMediaAttributes,
   ProductSpecificationAttributes,
@@ -29,6 +30,7 @@ export interface ProductMediaInput {
   readonly sizeBytes: number;
   readonly storedAt: string;
   readonly displayOrder?: number;
+  readonly visibility?: DocumentVisibility;
 }
 
 export interface ProductRecord {
@@ -180,7 +182,10 @@ function mapProductDoc(doc: {
       options: [...(spec.options ?? [])],
     })),
     images: (doc.images ?? []).map((img) => ({ ...img })),
-    documents: (doc.documents ?? []).map((file) => ({ ...file })),
+    documents: (doc.documents ?? []).map((file) => ({
+      ...file,
+      visibility: file.visibility === 'public' ? 'public' : 'private',
+    })),
     createdAt: doc.createdAt ?? new Date(),
     updatedAt: doc.updatedAt ?? new Date(),
   };
@@ -419,6 +424,9 @@ function normalizeMediaList(
       sizeBytes: item.sizeBytes,
       storedAt: item.storedAt.trim(),
       displayOrder: item.displayOrder ?? index,
+      ...(expectedCategory === 'documents'
+        ? { visibility: (item.visibility === 'public' ? 'public' : 'private') as DocumentVisibility }
+        : {}),
     };
   });
 

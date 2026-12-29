@@ -73,6 +73,21 @@ export class PublicProductService {
     return `${this.productsUrl}/${slug}/media/${category}/${fileId}`;
   }
 
+  getPublicDocumentUrl(slug: string, fileId: string, download = false): string {
+    const base = this.getPublicMediaUrl(slug, 'documents', fileId);
+    return download ? `${base}?download=1` : base;
+  }
+
+  isViewableDocument(mimeType: string): boolean {
+    return mimeType === 'application/pdf' || mimeType === 'text/plain';
+  }
+
+  documentTypeLabel(mimeType: string): string {
+    if (mimeType === 'application/pdf') return 'PDF';
+    if (mimeType === 'text/plain') return 'TXT';
+    return 'FILE';
+  }
+
   submitInquiry(input: ProductInquiryInput): Observable<ProductInquiryReceipt> {
     return this.http
       .post<ApiSuccessResponse<{ inquiry: ProductInquiryReceipt }>>(this.inquiriesUrl, {

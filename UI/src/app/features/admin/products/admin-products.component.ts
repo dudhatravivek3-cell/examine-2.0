@@ -24,6 +24,7 @@ import {
 import { catchError, debounceTime, EMPTY, finalize, Subject, switchMap } from 'rxjs';
 import { ProductCategory } from '../../../models/product-category.model';
 import {
+  DocumentVisibility,
   ListProductsParams,
   Product,
   ProductMediaItem,
@@ -140,6 +141,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   protected readonly uploadedDocuments = signal<ProductMediaItem[]>([]);
   protected readonly uploadingImage = signal(false);
   protected readonly uploadingDocument = signal(false);
+  protected readonly newDocumentVisibility = signal<DocumentVisibility>('private');
   protected readonly uploadError = signal<string | null>(null);
 
   protected readonly previewMedia = signal<{
@@ -470,6 +472,9 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
               category === 'images'
                 ? this.uploadedImages().length
                 : this.uploadedDocuments().length,
+            ...(category === 'documents'
+              ? { visibility: this.newDocumentVisibility() }
+              : {}),
           };
 
           if (category === 'images') {
@@ -498,6 +503,19 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     } else {
       this.uploadedDocuments.update(updater);
     }
+  }
+
+  protected onNewDocumentVisibilityChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.newDocumentVisibility.set(value === 'public' ? 'public' : 'private');
+  }
+
+  protected updateDocumentVisibility(index: number, event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const visibility: DocumentVisibility = value === 'public' ? 'public' : 'private';
+    this.uploadedDocuments.update((list) =>
+      list.map((item, i) => (i === index ? { ...item, visibility } : item)),
+    );
   }
 
   protected removeMedia(category: 'images' | 'documents', index: number): void {
@@ -756,7 +774,13 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     }
 
     this.uploadedImages.set(product.images.map((item) => ({ ...item })));
-    this.uploadedDocuments.set(product.documents.map((item) => ({ ...item })));
+    this.uploadedDocuments.set(
+      product.documents.map((item) => ({
+        ...item,
+        visibility: item.visibility === 'public' ? 'public' : 'private',
+      })),
+    );
+    this.newDocumentVisibility.set('private');
 
     this.productForm.patchValue({
       name: product.name,

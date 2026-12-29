@@ -113,12 +113,26 @@ export const routes: Routes = [
           import('./features/about/about.component').then((m) => m.AboutComponent),
       },
       {
+        path: 'infrastructure',
+        title: 'EXAMINE V2 — Infrastructure',
+        loadComponent: () =>
+          import('./features/infrastructure/infrastructure.component').then(
+            (m) => m.InfrastructureComponent,
+          ),
+      },
+      {
         path: 'global-network',
         title: 'EXAMINE V2 — Global Network',
         loadComponent: () =>
           import('./features/global-network/global-network.component').then(
             (m) => m.GlobalNetworkComponent,
           ),
+      },
+      {
+        path: 'gallery',
+        title: 'EXAMINE V2 — Gallery',
+        loadComponent: () =>
+          import('./features/gallery/gallery.component').then((m) => m.GalleryComponent),
       },
       {
         path: 'insights',

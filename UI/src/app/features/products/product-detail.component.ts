@@ -112,6 +112,22 @@ export class ProductDetailComponent implements OnInit {
     return sizeBytes < 1024 ? `${sizeBytes} B` : `${(sizeBytes / 1024).toFixed(1)} KB`;
   }
 
+  protected documentViewUrl(slug: string, fileId: string): string {
+    return this.productService.getPublicDocumentUrl(slug, fileId, false);
+  }
+
+  protected documentDownloadUrl(slug: string, fileId: string): string {
+    return this.productService.getPublicDocumentUrl(slug, fileId, true);
+  }
+
+  protected isViewableDocument(mimeType: string): boolean {
+    return this.productService.isViewableDocument(mimeType);
+  }
+
+  protected documentTypeLabel(mimeType: string): string {
+    return this.productService.documentTypeLabel(mimeType);
+  }
+
   protected imageUrl(slug: string, fileId: string): string {
     return this.productService.getPublicMediaUrl(slug, 'images', fileId);
   }

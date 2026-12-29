@@ -1,5 +1,9 @@
 import { RequestValidationSchemas } from '../middleware/validate.middleware.js';
-import { PRODUCT_STATUSES, SPECIFICATION_FIELD_TYPES } from '../models/product.model.js';
+import {
+  DOCUMENT_VISIBILITIES,
+  PRODUCT_STATUSES,
+  SPECIFICATION_FIELD_TYPES,
+} from '../models/product.model.js';
 
 const SLUG_PATTERN = /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/;
 const SPEC_KEY_PATTERN = /^[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*$/;
@@ -155,6 +159,16 @@ function validateMediaArray(
           media['displayOrder'] < 0)
       ) {
         return `${fieldLabel}[${i}].displayOrder must be a non-negative integer`;
+      }
+
+      if (
+        expectedCategory === 'documents' &&
+        media['visibility'] !== undefined &&
+        !DOCUMENT_VISIBILITIES.includes(
+          media['visibility'] as (typeof DOCUMENT_VISIBILITIES)[number],
+        )
+      ) {
+        return `${fieldLabel}[${i}].visibility must be one of: ${DOCUMENT_VISIBILITIES.join(', ')}`;
       }
     }
 

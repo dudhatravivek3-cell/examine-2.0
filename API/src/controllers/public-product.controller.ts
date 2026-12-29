@@ -12,6 +12,15 @@ import { sendSuccess } from '../utils/api-response.js';
 import { AppError } from '../utils/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
+export interface PublicProductMediaDto {
+  readonly fileId: string;
+  readonly category: 'images' | 'documents';
+  readonly title: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly displayOrder: number;
+}
+
 export interface PublicProductDto {
   readonly id: string;
   readonly name: string;
@@ -21,14 +30,42 @@ export interface PublicProductDto {
   readonly shortDescription: string;
   readonly detailedDescription: string;
   readonly specifications: readonly unknown[];
-  readonly images: readonly ProductMediaAttributes[];
-  readonly documents: readonly ProductMediaAttributes[];
+  readonly images: readonly PublicProductMediaDto[];
+  readonly documents: readonly PublicProductMediaDto[];
   readonly availabilityStatus: PublicAvailabilityStatus;
   readonly updatedAt: Date;
 }
 
+const SAFE_INLINE_DOCUMENT_MIME_TYPES = new Set(['application/pdf', 'text/plain']);
+const ALLOWED_PUBLIC_DOCUMENT_MIME_TYPES = new Set(['application/pdf', 'text/plain']);
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function toPublicMediaDto(item: ProductMediaAttributes): PublicProductMediaDto {
+  return {
+    fileId: item.fileId,
+    category: item.category,
+    title: item.title,
+    mimeType: item.mimeType,
+    sizeBytes: item.sizeBytes,
+    displayOrder: item.displayOrder,
+  };
+}
+
+function sanitizeDownloadFilename(title: string, fileId: string): string {
+  const extMatch = /\.([a-z0-9]+)$/i.exec(fileId);
+  const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '';
+  const cleaned = title
+    .replace(/[\r\n"\\/:*?<>|]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+  if (!cleaned) {
+    return fileId;
+  }
+  return ext && !cleaned.toLowerCase().endsWith(ext) ? `${cleaned}${ext}` : cleaned;
 }
 
 function mapPublicProduct(
@@ -52,6 +89,11 @@ function mapPublicProduct(
       ? (doc.categoryId as { _id: unknown; name?: unknown })
       : null;
 
+  const publicImages = (doc.images ?? []).map(toPublicMediaDto);
+  const publicDocuments = (doc.documents ?? [])
+    .filter((item) => item.visibility === 'public')
+    .map(toPublicMediaDto);
+
   return {
     id: String(doc._id),
     name: doc.name,
@@ -61,8 +103,8 @@ function mapPublicProduct(
     shortDescription: doc.shortDescription,
     detailedDescription: doc.detailedDescription,
     specifications: doc.specifications ?? [],
-    images: doc.images ?? [],
-    documents: doc.documents ?? [],
+    images: publicImages,
+    documents: publicDocuments,
     availabilityStatus: calculateAvailabilityStatus(
       hasAvailableActiveBatch,
       Boolean(doc.availableOnRequest),
@@ -183,26 +225,63 @@ export const getPublicProductMedia = asyncHandler(
     const category = String(req.params['category'] ?? '').trim() as UploadCategory;
     const fileId = String(req.params['fileId'] ?? '').trim();
 
-    if (category !== 'images') {
-      throw AppError.forbidden('Only published product images are publicly accessible');
+    if (category !== 'images' && category !== 'documents') {
+      throw AppError.notFound('Media not found');
     }
 
     const filter: Record<string, unknown> = Types.ObjectId.isValid(slugOrId)
       ? { _id: slugOrId, status: 'published' }
       : { slug: slugOrId.toLowerCase(), status: 'published' };
 
-    const doc = await Product.findOne(filter).select('images').lean().exec();
+    if (category === 'images') {
+      const doc = await Product.findOne(filter).select('images').lean().exec();
+      if (!doc) {
+        throw AppError.notFound('Product not found');
+      }
+
+      const matched = (doc.images ?? []).find((item) => item.fileId === fileId);
+      if (!matched || !matched.mimeType.startsWith('image/')) {
+        throw AppError.notFound('Image not found');
+      }
+
+      const buffer = await readStoredFile('images', fileId);
+      res.setHeader('Content-Type', matched.mimeType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(200).send(buffer);
+      return;
+    }
+
+    // Controlled public access for explicitly public documents only
+    const doc = await Product.findOne(filter).select('documents').lean().exec();
     if (!doc) {
-      throw AppError.notFound('Product not found');
+      throw AppError.notFound('Document not found');
     }
 
-    const matched = (doc.images ?? []).find((item) => item.fileId === fileId);
-    if (!matched || !matched.mimeType.startsWith('image/')) {
-      throw AppError.notFound('Image not found');
+    const matched = (doc.documents ?? []).find(
+      (item) => item.fileId === fileId && item.visibility === 'public',
+    );
+    if (!matched) {
+      throw AppError.notFound('Document not found');
     }
 
-    const buffer = await readStoredFile('images', fileId);
-    res.setHeader('Content-Type', matched.mimeType);
+    const buffer = await readStoredFile('documents', fileId);
+    const safeMime = ALLOWED_PUBLIC_DOCUMENT_MIME_TYPES.has(matched.mimeType)
+      ? matched.mimeType
+      : 'application/octet-stream';
+    const downloadParam = String(req.query['download'] ?? '').toLowerCase();
+    const forceDownload =
+      downloadParam === '1' ||
+      downloadParam === 'true' ||
+      !SAFE_INLINE_DOCUMENT_MIME_TYPES.has(safeMime);
+    const filename = sanitizeDownloadFilename(matched.title, matched.fileId);
+
+    res.setHeader('Content-Type', safeMime);
+    res.setHeader(
+      'Content-Disposition',
+      `${forceDownload ? 'attachment' : 'inline'}; filename="${filename}"`,
+    );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=300');

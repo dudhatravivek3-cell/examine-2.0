@@ -514,7 +514,7 @@
             </div>
           }
 
-          <div class="upload-row row-resp">
+          <div class="upload-row">
             <label class="upload-picker">
               <span class="text-body-sm">
                 {{ uploadingImage() ? 'Uploading image...' : 'Upload Image (PNG/JPG/WEBP)' }}
@@ -527,17 +527,34 @@
               />
             </label>
 
-            <label class="upload-picker">
-              <span class="text-body-sm">
-                {{ uploadingDocument() ? 'Uploading document...' : 'Upload Document (PDF/TXT)' }}
-              </span>
-              <input
-                type="file"
-                accept="application/pdf,text/plain,.pdf,.txt"
-                [disabled]="uploadingDocument()"
-                (change)="onMediaSelected($event, 'documents')"
-              />
-            </label>
+            <div class="upload-picker upload-picker--doc">
+              <label class="upload-doc-label" for="product-doc-input">
+                <span class="text-body-sm">
+                  {{ uploadingDocument() ? 'Uploading document...' : 'Upload Document (PDF/TXT)' }}
+                </span>
+                <input
+                  id="product-doc-input"
+                  type="file"
+                  accept="application/pdf,text/plain,.pdf,.txt"
+                  [disabled]="uploadingDocument()"
+                  (change)="onMediaSelected($event, 'documents')"
+                />
+              </label>
+              <div class="upload-visibility-row">
+                <label class="text-caption text-muted" for="new-doc-visibility">
+                  Visibility
+                </label>
+                <select
+                  id="new-doc-visibility"
+                  class="form-control visibility-select"
+                  [value]="newDocumentVisibility()"
+                  (change)="onNewDocumentVisibilityChange($event)"
+                >
+                  <option value="private">Private (Admin only)</option>
+                  <option value="public">Public (Visible on product page)</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           @if (uploadedImages().length > 0) {
@@ -585,6 +602,18 @@
                     aria-label="Document title"
                     (input)="updateMediaTitle('documents', $index, $event)"
                   />
+                  <app-badge [variant]="doc.visibility === 'public' ? 'success' : 'neutral'">
+                    {{ doc.visibility === 'public' ? 'Public' : 'Private' }}
+                  </app-badge>
+                  <select
+                    class="form-control media-visibility-select"
+                    aria-label="Document visibility"
+                    [value]="doc.visibility === 'public' ? 'public' : 'private'"
+                    (change)="updateDocumentVisibility($index, $event)"
+                  >
+                    <option value="private">Private</option>
+                    <option value="public">Public</option>
+                  </select>
                   <span class="text-caption text-muted">{{ formatBytes(doc.sizeBytes) }}</span>
                   <app-button
                     variant="secondary"
