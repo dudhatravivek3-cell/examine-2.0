@@ -27,6 +27,7 @@ import {
   EmptyStateComponent,
   LoadingComponent,
 } from '../../../shared';
+import { autoDismissSignal } from '../../../shared/utils/auto-dismiss';
 
 export const INQUIRY_SEARCH_DEBOUNCE_MS = new InjectionToken<number>(
   'INQUIRY_SEARCH_DEBOUNCE_MS',
@@ -90,6 +91,7 @@ export class AdminInquiriesComponent implements OnInit {
   );
 
   constructor() {
+    autoDismissSignal(this.confirmationMessage);
     this.loadTrigger$
       .pipe(
         switchMap((params) => {

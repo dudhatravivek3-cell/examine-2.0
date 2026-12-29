@@ -28,6 +28,9 @@ export function createApp(): Express {
 
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use('/api/products', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
+  app.use('/api/content', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
+  app.use('/api/sitemap.xml', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
   app.use(cors(buildCorsOptions()));
   app.use(express.json({ limit: '10kb' }));
   app.use(express.urlencoded({ extended: true, limit: '10kb' }));

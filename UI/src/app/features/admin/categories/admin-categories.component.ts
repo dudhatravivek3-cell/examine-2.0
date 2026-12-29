@@ -35,6 +35,7 @@ import {
   FormFieldComponent,
   LoadingComponent,
 } from '../../../shared';
+import { autoDismissSignal } from '../../../shared/utils/auto-dismiss';
 
 export const CATEGORY_SEARCH_DEBOUNCE_MS = new InjectionToken<number>(
   'CATEGORY_SEARCH_DEBOUNCE_MS',
@@ -153,6 +154,7 @@ export class AdminCategoriesComponent implements OnInit {
   );
 
   constructor() {
+    autoDismissSignal(this.confirmationMessage);
     this.loadTrigger$
       .pipe(
         switchMap((params) => {

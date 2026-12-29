@@ -33,6 +33,7 @@ import {
   FormFieldComponent,
   LoadingComponent,
 } from '../../../shared';
+import { autoDismissSignal } from '../../../shared/utils/auto-dismiss';
 
 const DEFAULT_META: ContentPaginationMeta = {
   page: 1,
@@ -108,6 +109,11 @@ export class AdminContentComponent implements OnInit {
   });
 
   protected readonly totalPages = computed(() => this.meta().totalPages || 1);
+
+  constructor() {
+    autoDismissSignal(this.feedback);
+    autoDismissSignal(this.actionError);
+  }
 
   ngOnInit(): void {
     this.loadItems();
