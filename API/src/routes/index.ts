@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getSitemapXml } from '../controllers/sitemap.controller.js';
 import { adminRoutes } from './admin.routes.js';
 import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
@@ -18,5 +19,6 @@ apiRouter.use('/products', publicProductRoutes);
 apiRouter.use('/inquiries', publicInquiryRoutes);
 apiRouter.use('/export-inquiries', publicShipmentInquiryRoutes);
 apiRouter.use('/content', publicContentRoutes);
+apiRouter.get('/sitemap.xml', getSitemapXml);
 
 export { apiRouter };

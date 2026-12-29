@@ -23,6 +23,7 @@ export interface EnvConfig {
   readonly nodeEnv: NodeEnv;
   readonly port: number;
   readonly appName: string;
+  readonly publicSiteUrl: string;
   readonly corsOrigins: readonly string[];
   readonly shutdownTimeoutMs: number;
   readonly mongoUri: string;
@@ -117,6 +118,10 @@ export const envConfig: EnvConfig = Object.freeze({
   nodeEnv: parseNodeEnv(process.env['NODE_ENV']),
   port: parsePositiveInt(process.env['PORT'], 3000),
   appName: process.env['APP_NAME']?.trim() || 'examine-v2-api',
+  publicSiteUrl: (process.env['PUBLIC_SITE_URL']?.trim() || 'https://example.com').replace(
+    /\/+$/,
+    '',
+  ),
   corsOrigins: parseCsvList(process.env['CORS_ORIGINS'], [
     'http://localhost:4200',
     'http://localhost:4201',

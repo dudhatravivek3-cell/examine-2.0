@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/admin/
+Disallow: /api/uploads/
+Disallow: /design-system
+Disallow: /components-preview
+Disallow: /hero-prototype
+
+# Replace with your live domain before deploying to production:
+# Sitemap: https://your-production-domain.com/api/sitemap.xml
