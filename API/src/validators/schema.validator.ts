@@ -1,6 +1,6 @@
 import { FieldError } from '../utils/api-response.js';
 
-export type FieldType = 'string' | 'number' | 'boolean' | 'email' | 'objectId' | 'array';
+export type FieldType = 'string' | 'number' | 'boolean' | 'email' | 'objectId' | 'array' | 'object';
 
 export interface FieldRule {
   readonly type: FieldType;
@@ -153,6 +153,12 @@ function validateField(
         value: null,
         error: rule.message ?? `${field} must contain at most ${rule.maxLength} item(s)`,
       };
+    }
+    return { value: raw, error: null };
+  }
+  if (rule.type === 'object') {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      return { value: null, error: rule.message ?? `${field} must be an object` };
     }
     return { value: raw, error: null };
   }

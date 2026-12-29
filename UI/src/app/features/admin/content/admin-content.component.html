@@ -1,0 +1,262 @@
+<div class="col-stack">
+  <div class="row-between row-resp">
+    <div>
+      <span class="text-label text-accent">Content &amp; Knowledge</span>
+      <h1 class="text-h2 m-0">Content Management</h1>
+      <p class="text-body-sm text-secondary mt-1">
+        Manage blog articles, Knowledge Centre guides, commodity educational content, and FAQs.
+      </p>
+    </div>
+    <app-button variant="primary" (clicked)="openCreateModal()">+ New Content</app-button>
+  </div>
+
+  @if (feedback(); as msg) {
+    <div class="banner banner--success" role="status">
+      <span>{{ msg }}</span>
+      <button type="button" class="banner-close" (click)="feedback.set(null)">&times;</button>
+    </div>
+  }
+  @if (actionError(); as err) {
+    <div class="banner banner--error" role="alert">
+      <span>{{ err }}</span>
+      <button type="button" class="banner-close" (click)="actionError.set(null)">&times;</button>
+    </div>
+  }
+
+  <app-card>
+    <div class="toolbar">
+      <input
+        type="search"
+        class="form-control toolbar-search"
+        placeholder="Search by title or slug..."
+        aria-label="Search content"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+      <select class="form-control" aria-label="Filter by content type" [value]="typeFilter()" (change)="onTypeFilterChange($event)">
+        <option value="all">All Types</option>
+        <option value="blog">Blog</option>
+        <option value="knowledge">Knowledge Centre</option>
+        <option value="commodity_guide">Commodity Guide</option>
+        <option value="faq">FAQ</option>
+      </select>
+      <select class="form-control" aria-label="Filter by status" [value]="statusFilter()" (change)="onStatusFilterChange($event)">
+        <option value="all">All Statuses</option>
+        <option value="draft">Draft</option>
+        <option value="published">Published</option>
+        <option value="archived">Archived</option>
+      </select>
+    </div>
+  </app-card>
+
+  @if (loading()) {
+    <app-card><app-loading label="Loading content..." /></app-card>
+  } @else if (loadError(); as err) {
+    <app-card>
+      <div class="col-stack">
+        <p class="text-body-sm m-0">{{ err }}</p>
+        <div><app-button variant="secondary" size="sm" (clicked)="loadItems()">Retry</app-button></div>
+      </div>
+    </app-card>
+  } @else if (items().length === 0) {
+    <app-empty-state
+      eyebrow="Content"
+      title="No content items found"
+      description="Create a blog article, educational guide, or FAQ to get started."
+    >
+      <app-button variant="primary" size="sm" (clicked)="openCreateModal()">Create Content</app-button>
+    </app-empty-state>
+  } @else {
+    <app-card>
+      <table class="content-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Updated</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <td>
+                <div class="item-title">{{ item.title }}</div>
+                <div class="text-caption text-muted">/{{ item.slug }}</div>
+              </td>
+              <td>{{ typeLabel(item.contentType) }}</td>
+              <td>
+                <app-badge [variant]="statusVariant(item.status)">
+                  {{ statusLabel(item.status) }}
+                </app-badge>
+              </td>
+              <td class="text-caption text-muted">{{ formatDate(item.updatedAt) }}</td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <app-button variant="secondary" size="sm" (clicked)="openEditModal(item)">Edit</app-button>
+                  @if (item.status !== 'published') {
+                    <app-button variant="primary" size="sm" (clicked)="quickStatus(item, 'published')">Publish</app-button>
+                  } @else {
+                    <app-button variant="bronze-outline" size="sm" (clicked)="quickStatus(item, 'archived')">Archive</app-button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <div class="pagination-bar">
+        <span class="text-caption text-muted">Total: {{ meta().total }}</span>
+        <div class="row-actions">
+          <app-button variant="secondary" size="sm" [disabled]="!meta().hasPrevPage" (clicked)="goToPage(page() - 1)">Prev</app-button>
+          <span class="text-caption">Page {{ page() }} of {{ totalPages() }}</span>
+          <app-button variant="secondary" size="sm" [disabled]="!meta().hasNextPage" (clicked)="goToPage(page() + 1)">Next</app-button>
+        </div>
+      </div>
+    </app-card>
+  }
+</div>
+
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal-panel col-stack" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="row-between">
+        <h2 class="text-h3 m-0">{{ editingItem() ? 'Edit Content' : 'Create Content' }}</h2>
+        <button type="button" class="modal-close" aria-label="Close" (click)="closeModal()">&times;</button>
+      </div>
+
+      @if (formError(); as err) {
+        <div class="banner banner--error" role="alert">{{ err }}</div>
+      }
+
+      <form class="col-stack" [formGroup]="contentForm" (ngSubmit)="onSubmit()" novalidate>
+        <div class="grid-2">
+          <app-form-field label="Title / FAQ Question" forId="c-title" [required]="true">
+            <input id="c-title" type="text" class="form-control" formControlName="title" />
+          </app-form-field>
+          <app-form-field label="Slug (optional auto)" forId="c-slug">
+            <input id="c-slug" type="text" class="form-control" formControlName="slug" placeholder="auto-from-title" />
+          </app-form-field>
+        </div>
+
+        <div class="grid-3">
+          <app-form-field label="Content Type" forId="c-type" [required]="true">
+            <select id="c-type" class="form-control" formControlName="contentType">
+              <option value="blog">Blog Article</option>
+              <option value="knowledge">Knowledge Centre</option>
+              <option value="commodity_guide">Commodity Guide</option>
+              <option value="faq">FAQ</option>
+            </select>
+          </app-form-field>
+          <app-form-field label="Status" forId="c-status" [required]="true">
+            <select id="c-status" class="form-control" formControlName="status">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
+            </select>
+          </app-form-field>
+          <app-form-field label="Display Order (FAQ)" forId="c-order">
+            <input id="c-order" type="number" min="0" class="form-control" formControlName="displayOrder" />
+          </app-form-field>
+        </div>
+
+        <app-form-field label="Short Description / Excerpt" forId="c-excerpt">
+          <textarea id="c-excerpt" class="form-control" rows="2" formControlName="excerpt"></textarea>
+        </app-form-field>
+
+        <div class="editor-box">
+          <div class="editor-toolbar">
+            <button type="button" class="tool-btn" (click)="insertSnippet('<h2>Section Heading</h2>')">H2</button>
+            <button type="button" class="tool-btn" (click)="insertSnippet('<h3>Subheading</h3>')">H3</button>
+            <button type="button" class="tool-btn" (click)="insertSnippet('<p>Paragraph text here.</p>')">P</button>
+            <button type="button" class="tool-btn" (click)="insertSnippet('<ul>\n  <li>Item one</li>\n  <li>Item two</li>\n</ul>')">List</button>
+            <button type="button" class="tool-btn" (click)="insertSnippet('<strong>Bold text</strong>')">Bold</button>
+            <button type="button" class="tool-btn" (click)="insertSnippet('<a href=&quot;https://example.com&quot;>Link</a>')">Link</button>
+            <button type="button" class="tool-btn tool-btn--right" (click)="previewMode.set(!previewMode())">
+              {{ previewMode() ? 'Edit HTML' : 'Preview' }}
+            </button>
+          </div>
+          @if (previewMode()) {
+            <div class="editor-preview" [innerHTML]="contentForm.controls.body.value"></div>
+          } @else {
+            <textarea
+              id="c-body"
+              class="form-control editor-area"
+              rows="8"
+              formControlName="body"
+              placeholder="<p>Write article or FAQ answer HTML here...</p>"
+            ></textarea>
+          }
+        </div>
+
+        <div class="grid-2">
+          <app-form-field label="Category / Commodity" forId="c-cat">
+            <select id="c-cat" class="form-control" formControlName="categoryId">
+              <option value="">None</option>
+              @for (cat of categories(); track cat.id) {
+                <option [value]="cat.id">{{ cat.name }}</option>
+              }
+            </select>
+          </app-form-field>
+          <app-form-field label="Author" forId="c-author">
+            <input id="c-author" type="text" class="form-control" formControlName="author" />
+          </app-form-field>
+        </div>
+
+        <app-form-field label="Tags (comma-separated)" forId="c-tags">
+          <input id="c-tags" type="text" class="form-control" formControlName="tagsText" placeholder="groundnuts, export, packaging" />
+        </app-form-field>
+
+        @if (products().length > 0) {
+          <div class="col-stack">
+            <span class="text-caption text-muted">Link Related Products</span>
+            <div class="product-checks">
+              @for (p of products(); track p.id) {
+                <label class="check-chip">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedProductIds().includes(p.id)"
+                    (change)="toggleProductSelection(p.id, $event)"
+                  />
+                  <span>{{ p.name }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="upload-box">
+          <div class="row-between">
+            <span class="text-body-sm">Featured Image (optional)</span>
+            @if (featuredImage()) {
+              <button type="button" class="btn btn--text btn--sm" (click)="removeFeaturedImage()">Remove</button>
+            }
+          </div>
+          <input type="file" accept="image/png,image/jpeg,image/webp" [disabled]="uploadingImage()" (change)="onFeaturedImageSelected($event)" />
+          @if (featuredImage(); as img) {
+            <span class="text-caption text-muted">Uploaded: {{ img.fileId }}</span>
+            <input type="text" class="form-control" formControlName="imageAlt" placeholder="Image alt text" />
+          }
+        </div>
+
+        <div class="grid-2">
+          <app-form-field label="SEO Title" forId="c-seo-title">
+            <input id="c-seo-title" type="text" class="form-control" formControlName="seoTitle" />
+          </app-form-field>
+          <app-form-field label="SEO Description" forId="c-seo-desc">
+            <input id="c-seo-desc" type="text" class="form-control" formControlName="seoDescription" />
+          </app-form-field>
+        </div>
+
+        <div class="modal-actions">
+          <app-button variant="secondary" size="sm" [disabled]="saving()" (clicked)="closeModal()">Cancel</app-button>
+          <app-button type="submit" variant="primary" size="sm" [loading]="saving()">
+            {{ editingItem() ? 'Save Changes' : 'Create Content' }}
+          </app-button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

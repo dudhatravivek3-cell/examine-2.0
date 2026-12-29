@@ -11,10 +11,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ContentItem } from '../../models/content.model';
 import {
   ProductInquiryReceipt,
   PublicProduct,
 } from '../../models/public-product.model';
+import { ContentService } from '../../services/content.service';
 import { PublicProductService } from '../../services/public-product.service';
 import {
   BadgeComponent,
@@ -46,9 +48,11 @@ export class ProductDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
   private readonly productService = inject(PublicProductService);
+  private readonly contentService = inject(ContentService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly product = signal<PublicProduct | null>(null);
+  protected readonly relatedArticles = signal<readonly ContentItem[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly selectedImageIndex = signal(0);
@@ -225,8 +229,21 @@ export class ProductDetailComponent implements OnInit {
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: (prod) => this.product.set(prod),
+        next: (prod) => {
+          this.product.set(prod);
+          this.loadRelatedArticles(prod.id);
+        },
         error: (err: unknown) => this.loadError.set(this.productService.extractErrorMessage(err)),
+      });
+  }
+
+  private loadRelatedArticles(productId: string): void {
+    this.contentService
+      .getPublicList({ productId, limit: 5 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => this.relatedArticles.set(res.items),
+        error: () => this.relatedArticles.set([]),
       });
   }
 }

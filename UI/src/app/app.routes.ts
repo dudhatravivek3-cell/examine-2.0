@@ -70,6 +70,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'content',
+        title: 'EXAMINE V2 — Content & Knowledge',
+        loadComponent: () =>
+          import('./features/admin/content/admin-content.component').then(
+            (m) => m.AdminContentComponent,
+          ),
+      },
+      {
         path: '**',
         redirectTo: 'dashboard',
       },
@@ -139,6 +147,28 @@ export const routes: Routes = [
         title: 'EXAMINE V2 — Insights',
         loadComponent: () =>
           import('./features/insights/insights.component').then((m) => m.InsightsComponent),
+      },
+      {
+        path: 'insights/:slug',
+        title: 'EXAMINE V2 — Article',
+        loadComponent: () =>
+          import('./features/content/article-detail.component').then(
+            (m) => m.ArticleDetailComponent,
+          ),
+      },
+      {
+        path: 'blog',
+        title: 'EXAMINE V2 — Blog',
+        loadComponent: () =>
+          import('./features/blog/blog.component').then((m) => m.BlogComponent),
+      },
+      {
+        path: 'blog/:slug',
+        title: 'EXAMINE V2 — Blog Article',
+        loadComponent: () =>
+          import('./features/content/article-detail.component').then(
+            (m) => m.ArticleDetailComponent,
+          ),
       },
       {
         path: 'contact',

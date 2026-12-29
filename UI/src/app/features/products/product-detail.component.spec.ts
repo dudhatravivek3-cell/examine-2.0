@@ -87,6 +87,14 @@ describe('ProductDetailComponent', () => {
       },
     });
     fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${environment.apiBaseUrl}/content`)
+      .flush({
+        success: true,
+        data: { items: [] },
+        meta: { page: 1, limit: 5, total: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+      });
+    fixture.detectChanges();
 
     expect(el.textContent).toContain('Available on Request');
     expect(el.textContent).toContain('Moisture');
@@ -170,6 +178,14 @@ describe('ProductDetailComponent', () => {
         },
       },
     });
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${environment.apiBaseUrl}/content`)
+      .flush({
+        success: true,
+        data: { items: [] },
+        meta: { page: 1, limit: 5, total: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false },
+      });
     fixture.detectChanges();
 
     expect(el.textContent).toContain('No public documents are available for this product');

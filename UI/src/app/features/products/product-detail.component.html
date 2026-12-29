@@ -134,6 +134,31 @@
               </p>
             }
           </app-card>
+
+          @if (relatedArticles().length > 0) {
+            <app-card>
+              <span class="text-label text-accent">Knowledge Centre</span>
+              <h2 class="text-h3 mt-1">Related Guides &amp; Articles</h2>
+              <div class="doc-list">
+                @for (article of relatedArticles(); track article.id) {
+                  <div class="doc-link">
+                    <span class="doc-meta">
+                      <span class="doc-title">{{ article.title }}</span>
+                      @if (article.excerpt) {
+                        <span class="text-caption text-muted">{{ article.excerpt }}</span>
+                      }
+                    </span>
+                    <a
+                      class="btn btn--text btn--sm doc-action"
+                      [routerLink]="[article.contentType === 'blog' ? '/blog' : '/insights', article.slug]"
+                    >
+                      Read guide &rarr;
+                    </a>
+                  </div>
+                }
+              </div>
+            </app-card>
+          }
         </div>
 
         <aside id="product-inquiry-section">

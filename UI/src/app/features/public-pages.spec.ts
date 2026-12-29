@@ -56,11 +56,80 @@ describe('Public Company Pages', () => {
     expect(el.querySelector('h1')?.textContent).toContain('international trade');
   });
 
-  it('should render Insights page with Knowledge Centre articles', () => {
+  it('should render Insights page with Knowledge Centre articles and FAQs', () => {
     const fixture = TestBed.createComponent(InsightsComponent);
     fixture.detectChanges();
+
+    httpMock.expectOne(`${environment.apiBaseUrl}/products/categories`).flush({
+      success: true,
+      data: { categories: [] },
+    });
+    httpMock
+      .expectOne((r) => r.url === `${environment.apiBaseUrl}/content`)
+      .flush({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'a1',
+              title: 'Groundnut Export Guide',
+              slug: 'groundnut-export-guide',
+              contentType: 'commodity_guide',
+              excerpt: 'Key export details.',
+              body: '<p>Guide body.</p>',
+              featuredImage: null,
+              categoryId: null,
+              categoryName: 'Groundnuts',
+              relatedProductIds: [],
+              relatedProducts: [],
+              tags: ['groundnuts'],
+              author: 'EXAMINE',
+              status: 'published',
+              displayOrder: 0,
+              publishedAt: '2026-12-29T00:00:00.000Z',
+              seoTitle: '',
+              seoDescription: '',
+              updatedAt: '2026-12-29T00:00:00.000Z',
+            },
+          ],
+        },
+        meta: { page: 1, limit: 9, total: 1, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+      });
+    httpMock
+      .expectOne((r) => r.url === `${environment.apiBaseUrl}/content/faqs`)
+      .flush({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'f1',
+              title: 'How do I request a quotation?',
+              slug: 'how-do-i-request-a-quotation',
+              contentType: 'faq',
+              excerpt: '',
+              body: '<p>Use the product inquiry form.</p>',
+              featuredImage: null,
+              categoryId: null,
+              categoryName: null,
+              relatedProductIds: [],
+              relatedProducts: [],
+              tags: [],
+              author: '',
+              status: 'published',
+              displayOrder: 1,
+              publishedAt: '2026-12-29T00:00:00.000Z',
+              seoTitle: '',
+              seoDescription: '',
+              updatedAt: '2026-12-29T00:00:00.000Z',
+            },
+          ],
+        },
+      });
+    fixture.detectChanges();
+
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('article.info-card').length).toBe(3);
+    expect(el.textContent).toContain('Groundnut Export Guide');
+    expect(el.textContent).toContain('How do I request a quotation?');
   });
 
   it('should render Contact page with inquiry routing links', () => {
